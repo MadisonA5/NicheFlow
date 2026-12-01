@@ -322,6 +322,18 @@ describe('NicheFlow landing page', () => {
                     json: async () => createdListing,
                 })
             }
+            if (url === '/api/listings/14/photos' && options?.method === 'POST') {
+                return Promise.resolve({
+                    ok: true,
+                    json: async () => ({id: 27, url: '/api/listings/14/photos/27'}),
+                })
+            }
+            if (url === '/api/listings/14/photos') {
+                return Promise.resolve({
+                    ok: true,
+                    json: async () => [],
+                })
+            }
             return Promise.resolve({
                 ok: true,
                 json: async () => ({items: []}),
@@ -346,9 +358,15 @@ describe('NicheFlow landing page', () => {
         fireEvent.change(screen.getByRole('textbox', {name: 'Description'}), {
             target: {value: createdListing.description},
         })
+        const photo = new File(['image'], 'workspace.png', {type: 'image/png'})
+        fireEvent.change(screen.getByLabelText(/Listing photos/), {
+            target: {files: [photo]},
+        })
+        expect(screen.getByRole('status')).toHaveTextContent('1 photo selected')
         fireEvent.click(screen.getByRole('button', {name: 'Create listing'}))
 
-        const successMessage = await screen.findByRole('status')
+        const successHeading = await screen.findByRole('heading', {name: 'Listing created'})
+        const successMessage = successHeading.closest('[role="status"]')
         expect(successMessage).toHaveTextContent(/Garden workspace\s+is now active\./)
         expect(successMessage).toHaveTextContent(/Listing ID:\s*14/)
         expect(fetchMock).toHaveBeenCalledWith('/api/listings', {
@@ -366,6 +384,13 @@ describe('NicheFlow landing page', () => {
                 accessInstructions: '',
             }),
         })
+        const photoUpload = fetchMock.mock.calls.find(([url, options]) =>
+            url === '/api/listings/14/photos' && options?.method === 'POST')
+        expect(photoUpload).toBeDefined()
+        expect(photoUpload[1].headers).toEqual({
+            Authorization: 'Bearer supplier.jwt.token',
+        })
+        expect(photoUpload[1].body.get('photo')).toBe(photo)
     })
 
     it('shows a customer their booking history on the account page', async () => {

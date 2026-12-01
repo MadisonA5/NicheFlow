@@ -3,6 +3,10 @@ import {Link} from 'react-router-dom'
 import {getSession} from '../auth/authDataSource'
 import {createListing} from './createListingDataSource'
 import ListingPhotoManager from './ListingPhotoManager'
+import {uploadListingPhoto} from './listingPhotosDataSource'
+
+const maxPhotoCount = 5
+const maxPhotoSize = 5 * 1024 * 1024
 
 const initialForm = {
     title: '',
@@ -19,6 +23,7 @@ function CreateListingPage() {
     const [message, setMessage] = useState('')
     const [createdListing, setCreatedListing] = useState(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
+    const [selectedPhotos, setSelectedPhotos] = useState([])
 
     async function handleSubmit(event) {
         event.preventDefault()
@@ -27,7 +32,20 @@ function CreateListingPage() {
 
         try {
             const listing = await createListing(form)
+            const failedPhotos = []
+            for (const photo of selectedPhotos) {
+                try {
+                    await uploadListingPhoto(listing.id, photo)
+                } catch {
+                    failedPhotos.push(photo.name)
+                }
+            }
             setCreatedListing(listing)
+            if (failedPhotos.length > 0) {
+                setMessage(
+                    `${failedPhotos.length} photo${failedPhotos.length === 1 ? '' : 's'} could not be uploaded. You can try again below.`,
+                )
+            }
         } catch (error) {
             setMessage(error.message)
         } finally {
@@ -38,6 +56,31 @@ function CreateListingPage() {
     function handleChange(event) {
         const {name, value} = event.target
         setForm((current) => ({...current, [name]: value}))
+        setMessage('')
+    }
+
+    function handlePhotoChange(event) {
+        const photos = Array.from(event.currentTarget.files ?? [])
+        event.currentTarget.value = ''
+
+        if (photos.length > maxPhotoCount) {
+            setSelectedPhotos([])
+            setMessage(`Choose no more than ${maxPhotoCount} photos.`)
+            return
+        }
+        if (photos.some((photo) =>
+            !['image/jpeg', 'image/png'].includes(photo.type))) {
+            setSelectedPhotos([])
+            setMessage('Photos must be JPEG or PNG images.')
+            return
+        }
+        if (photos.some((photo) => photo.size > maxPhotoSize)) {
+            setSelectedPhotos([])
+            setMessage('Each photo must be 5 MB or smaller.')
+            return
+        }
+
+        setSelectedPhotos(photos)
         setMessage('')
     }
 
@@ -164,12 +207,35 @@ function CreateListingPage() {
                                     Only the customer on a confirmed or completed booking can view these.
                                 </small>
                             </label>
+                            <label className="auth-field listing-photo-upload">
+                                <span>Listing photos (optional, up to 5)</span>
+                                <input
+                                    type="file"
+                                    accept="image/jpeg,image/png"
+                                    multiple
+                                    disabled={isSubmitting}
+                                    onChange={handlePhotoChange}
+                                    aria-describedby="listing-photos-help"
+                                />
+                                <small id="listing-photos-help">
+                                    JPEG or PNG, up to 5 MB each. Photos are uploaded with your listing.
+                                </small>
+                            </label>
+                            {selectedPhotos.length > 0 && (
+                                <p role="status">
+                                    {selectedPhotos.length} photo{selectedPhotos.length === 1 ? '' : 's'} selected
+                                </p>
+                            )}
                             <button
                                 className="auth-submit-button"
                                 type="submit"
                                 disabled={isSubmitting}
                             >
-                                {isSubmitting ? 'Creating…' : 'Create listing'}
+                                {isSubmitting
+                                    ? selectedPhotos.length > 0
+                                        ? 'Creating listing and uploading photos…'
+                                        : 'Creating…'
+                                    : 'Create listing'}
                             </button>
                         </form>
                     )}
