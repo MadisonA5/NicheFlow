@@ -268,6 +268,7 @@ function App() {
                 <Route path="/sign-in" element={<AuthPage mode="sign-in"/>}/>
                 <Route path="/sign-up" element={<AuthPage mode="sign-up"/>}/>
                 <Route path="/forgot-password" element={<AuthPage mode="forgot-password"/>}/>
+                <Route path="/reset-password" element={<AuthPage mode="reset-password"/>}/>
                 <Route path="/account" element={<AccountPage/>}/>
                 <Route path="/listings/new" element={<CreateListingPage/>}/>
                 <Route path="/listings/:listingId" element={<ListingDetailPage/>}/>

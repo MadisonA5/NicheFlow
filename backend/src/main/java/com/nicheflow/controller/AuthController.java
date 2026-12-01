@@ -1,6 +1,6 @@
 /**
- * This program is the AUTH-01 HTTP surface: register, login, and the
- * /me endpoint that returns the caller from a verified JWT.
+ * This program is the AUTH HTTP surface: register, login, password
+ * reset, and /me for the caller from a verified JWT.
  *
  * File:   AuthController.java
  * Course: AUCSC 325
@@ -19,12 +19,16 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.nicheflow.dto.LoginRequest;
 import com.nicheflow.dto.LoginResponse;
+import com.nicheflow.dto.PasswordResetConfirmRequest;
+import com.nicheflow.dto.PasswordResetMessage;
+import com.nicheflow.dto.PasswordResetRequest;
 import com.nicheflow.dto.RegisterRequest;
 import com.nicheflow.dto.UserResponse;
 import com.nicheflow.model.User;
 import com.nicheflow.security.AuthenticatedUser;
 import com.nicheflow.service.AuthService;
 import com.nicheflow.service.JwtService;
+import com.nicheflow.service.PasswordResetService;
 
 import jakarta.validation.Valid;
 
@@ -34,6 +38,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final JwtService jwtService;
+    private final PasswordResetService passwordResetService;
 
     /**
      * AuthController - This function stores the auth and JWT services
@@ -42,10 +47,13 @@ public class AuthController {
      * Parameters:
      * authService - The service that registers and authenticates users
      * jwtService - The service that issues and reads login tokens
+     * passwordResetService - The service that emails and consumes reset links
      */
-    public AuthController(AuthService authService, JwtService jwtService) {
+    public AuthController(AuthService authService, JwtService jwtService,
+            PasswordResetService passwordResetService) {
         this.authService = authService;
         this.jwtService = jwtService;
+        this.passwordResetService = passwordResetService;
     }
 
     /**
@@ -97,6 +105,23 @@ public class AuthController {
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal AuthenticatedUser caller) {
         return new UserResponse(caller.id(), caller.email(), caller.role());
+    }
+
+    @PostMapping("/password-reset/request")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public PasswordResetMessage requestPasswordReset(
+            @Valid @RequestBody PasswordResetRequest request) {
+        passwordResetService.requestReset(request.email());
+        return new PasswordResetMessage(
+                "If an account exists for that email, we’ll email a reset link shortly.");
+    }
+
+    @PostMapping("/password-reset/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmPasswordReset(
+            @Valid @RequestBody PasswordResetConfirmRequest request) {
+        passwordResetService.resetPassword(request.token(),
+                request.password());
     }
 
     /**

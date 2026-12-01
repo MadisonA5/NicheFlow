@@ -57,6 +57,20 @@ public class GlobalExceptionHandler {
                 exception.getMessage());
     }
 
+    @ExceptionHandler(InvalidPasswordResetTokenException.class)
+    public ProblemDetail handleInvalidPasswordResetToken(
+            InvalidPasswordResetTokenException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "Invalid reset link",
+                exception.getMessage());
+    }
+
+    @ExceptionHandler(PasswordResetUnavailableException.class)
+    public ProblemDetail handlePasswordResetUnavailable(
+            PasswordResetUnavailableException exception) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE,
+                "Password reset unavailable", exception.getMessage());
+    }
+
     /**
      * handleRoleNotSelfAssignable - This function maps an ADMIN
      * self-registration attempt to HTTP 400.

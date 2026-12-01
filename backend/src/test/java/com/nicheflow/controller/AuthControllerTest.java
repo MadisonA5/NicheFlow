@@ -26,6 +26,7 @@ import com.nicheflow.model.Role;
 import com.nicheflow.security.AuthenticatedUser;
 import com.nicheflow.service.AuthService;
 import com.nicheflow.service.JwtService;
+import com.nicheflow.service.PasswordResetService;
 
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.MalformedJwtException;
@@ -42,6 +43,9 @@ class AuthControllerTest {
 
     @MockitoBean
     private JwtService jwtService;
+
+    @MockitoBean
+    private PasswordResetService passwordResetService;
 
     @Test
     void registrationReturns201AndNeverEchoesThePasswordHash() throws Exception {
@@ -137,6 +141,51 @@ class AuthControllerTest {
                         {"email":"ada@example.com","password":"guess"}
                         """))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void passwordResetRequestReturnsAnEnumerationSafeResponse()
+            throws Exception {
+        mockMvc.perform(post("/api/auth/password-reset/request")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email":"ada@example.com"}
+                        """))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.detail").value(
+                        "If an account exists for that email, we’ll email a reset link shortly."));
+    }
+
+    @Test
+    void passwordResetRequestValidatesEmail() throws Exception {
+        mockMvc.perform(post("/api/auth/password-reset/request")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email":"not-an-email"}
+                        """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void passwordResetConfirmationReturns204() throws Exception {
+        mockMvc.perform(post("/api/auth/password-reset/confirm")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"token":"opaque-reset-token","password":"new-password"}
+                        """))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void passwordResetConfirmationRejectsShortPasswords()
+            throws Exception {
+        mockMvc.perform(post("/api/auth/password-reset/confirm")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"token":"opaque-reset-token","password":"short"}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password").exists());
     }
 
     @Test

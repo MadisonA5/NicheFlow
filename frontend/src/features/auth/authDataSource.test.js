@@ -1,7 +1,9 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {
     getSession,
+    requestPasswordReset,
     rejectIfUnauthorized,
+    resetPassword,
     signIn,
     signOut,
     signUp,
@@ -91,6 +93,48 @@ describe('authentication data source', () => {
                 role: 'SUPPLIER',
             }),
         })
+    })
+
+    it('requests a password reset without storing a session', async () => {
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({detail: 'If an account exists, we sent a link.'}),
+        })
+        vi.stubGlobal('fetch', fetchMock)
+
+        await expect(requestPasswordReset('person@example.com'))
+            .resolves.toEqual({detail: 'If an account exists, we sent a link.'})
+        expect(fetchMock).toHaveBeenCalledWith(
+            '/api/auth/password-reset/request',
+            {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({email: 'person@example.com'}),
+            },
+        )
+        expect(getSession()).toBeNull()
+    })
+
+    it('submits the token and new password to the reset endpoint', async () => {
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: true,
+            json: async () => null,
+        })
+        vi.stubGlobal('fetch', fetchMock)
+
+        await resetPassword('one-time-token', 'new-password')
+
+        expect(fetchMock).toHaveBeenCalledWith(
+            '/api/auth/password-reset/confirm',
+            {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    token: 'one-time-token',
+                    password: 'new-password',
+                }),
+            },
+        )
     })
 
     it('does not send registration requests for unsupported roles', async () => {
