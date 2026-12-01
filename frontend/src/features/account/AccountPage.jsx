@@ -6,6 +6,7 @@ import {
     completeBooking,
     deactivateListing,
     getAccount,
+    reactivateListing,
     updateListing,
 } from './accountDataSource'
 import {
@@ -201,6 +202,23 @@ function AccountPage() {
                     listing.id === listingId ? updated : listing),
             }))
             setConfirmDeactivateId(null)
+        } catch (error) {
+            setActionError(error.message)
+        } finally {
+            setWorkingListingId(null)
+        }
+    }
+
+    async function handleReactivateListing(listingId) {
+        setWorkingListingId(listingId)
+        setActionError('')
+        try {
+            const updated = await reactivateListing(listingId)
+            setAccount((current) => ({
+                ...current,
+                listings: current.listings.map((listing) =>
+                    listing.id === listingId ? updated : listing),
+            }))
         } catch (error) {
             setActionError(error.message)
         } finally {
@@ -517,6 +535,18 @@ function AccountPage() {
                                                                         setActionError('')
                                                                     }}>
                                                                     Deactivate
+                                                                </button>
+                                                            )}
+                                                            {!listing.active && (
+                                                                <button
+                                                                    className="account-action-button"
+                                                                    type="button"
+                                                                    disabled={workingListingId === listing.id}
+                                                                    onClick={() =>
+                                                                        handleReactivateListing(listing.id)}>
+                                                                    {workingListingId === listing.id
+                                                                        ? 'Reactivating…'
+                                                                        : 'Reactivate'}
                                                                 </button>
                                                             )}
                                                             <button className="account-action-button"

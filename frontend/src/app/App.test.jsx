@@ -745,6 +745,48 @@ describe('NicheFlow landing page', () => {
         })
     })
 
+    it('lets the supplier reactivate an inactive listing', async () => {
+        localStorage.setItem('nicheflow.session', JSON.stringify({
+            token: 'supplier.jwt.token',
+            user: {id: 7, email: 'maker@example.com', role: 'SUPPLIER'},
+        }))
+        const listing = {
+            id: 14,
+            title: 'Garden workspace',
+            category: 'Workspace',
+            price: 38,
+            location: 'Calgary, AB',
+            description: 'A quiet place to work.',
+            active: false,
+        }
+        const reactivated = {...listing, active: true}
+        const fetchMock = vi.fn((url) => {
+            if (url === '/api/listings/14/reactivate') {
+                return Promise.resolve({ok: true, json: async () => reactivated})
+            }
+            return Promise.resolve({
+                ok: true,
+                json: async () => (url === '/api/account'
+                    ? {listings: [listing], bookings: []}
+                    : {items: []}),
+            })
+        })
+        vi.stubGlobal('fetch', fetchMock)
+        render(<App/>)
+
+        fireEvent.click(await screen.findByRole('link', {name: 'My account'}))
+        expect(await screen.findByText('Inactive')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', {name: 'Reactivate'}))
+
+        expect(await screen.findByText('Active')).toBeInTheDocument()
+        expect(screen.queryByRole('button', {name: 'Reactivate'}))
+            .not.toBeInTheDocument()
+        expect(fetchMock).toHaveBeenCalledWith('/api/listings/14/reactivate', {
+            method: 'POST',
+            headers: {Authorization: 'Bearer supplier.jwt.token'},
+        })
+    })
+
     it('lets a supplier add and remove a blackout from their account page', async () => {
         localStorage.setItem('nicheflow.session', JSON.stringify({
             token: 'supplier.jwt.token',

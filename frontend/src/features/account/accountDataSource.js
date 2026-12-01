@@ -109,3 +109,7 @@ export function updateListing(listingId, listing) {
 export function deactivateListing(listingId) {
     return listingRequest(listingId, 'POST', '/deactivate')
 }
+
+export function reactivateListing(listingId) {
+    return listingRequest(listingId, 'POST', '/reactivate')
+}

@@ -188,6 +188,25 @@ public class ListingController {
     }
 
     /**
+     * reactivate - This function sets active to true when the JWT caller
+     * owns the listing.
+     *
+     * Parameters:
+     * caller - The identity parsed out of a valid JWT
+     * listingId - The listing to offer again; must be 1 or greater
+     *
+     * Return - The listing with active true
+     */
+    @PostMapping("/{listingId}/reactivate")
+    public ListingResponse reactivate(
+            @AuthenticationPrincipal AuthenticatedUser caller,
+            @PathVariable @Min(1) Long listingId) {
+        Listing listing = listingService.reactivate(caller, listingId);
+
+        return withRating(listing);
+    }
+
+    /**
      * withRating - This function attaches a listing's already-stored
      * ADM-02 rating summary, if any, so a write endpoint's response
      * matches what get() and search() report instead of resetting

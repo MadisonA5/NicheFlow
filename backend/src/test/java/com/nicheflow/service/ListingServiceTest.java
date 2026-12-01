@@ -183,6 +183,36 @@ class ListingServiceTest {
         verify(listingRepository, never()).deleteById(any());
     }
 
+    @Test
+    void reactivateSetsActiveTrueAndSavesTheOwnedListing() {
+        Listing stored = TestListings.withId(3L, "Kayak", "SPORTS",
+                PRICE, owner);
+        stored.setActive(false);
+        given(listingRepository.findById(3L))
+                .willReturn(Optional.of(stored));
+        given(listingRepository.save(any(Listing.class)))
+                .willAnswer(call -> call.getArgument(0));
+
+        Listing reactivated = listingService.reactivate(ownerCaller, 3L);
+
+        assertThat(reactivated.isActive()).isTrue();
+        verify(listingRepository).save(stored);
+    }
+
+    @Test
+    void reactivateRejectsADifferentSupplier() {
+        Listing stored = TestListings.withId(3L, "Kayak", "SPORTS",
+                PRICE, owner);
+        stored.setActive(false);
+        given(listingRepository.findById(3L))
+                .willReturn(Optional.of(stored));
+
+        assertThatThrownBy(() -> listingService.reactivate(otherSupplier, 3L))
+                .isInstanceOf(ListingAccessDeniedException.class);
+
+        verify(listingRepository, never()).save(any(Listing.class));
+    }
+
     /**
      * deactivateRejectsADifferentSupplier - This function proves
      * another SUPPLIER JWT cannot hide Ada's listing.

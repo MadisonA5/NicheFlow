@@ -152,6 +152,25 @@ public class ListingService {
     }
 
     /**
+     * reactivate - This function makes an inactive listing visible again.
+     * Only the listing's own supplier may do this.
+     *
+     * Parameters:
+     * caller - The AuthenticatedUser from the security context
+     * listingId - The listing to offer again
+     *
+     * Return - The listing with active true
+     */
+    @Transactional
+    public Listing reactivate(AuthenticatedUser caller, Long listingId) {
+        Listing listing = requireOwnedListing(caller, listingId);
+
+        listing.setActive(true);
+
+        return listingRepository.save(listing);
+    }
+
+    /**
      * search - This function finds active listings by optional
      * keyword (title, case-insensitive) and exact category, then
      * applies an optional inclusive price range and one page of
