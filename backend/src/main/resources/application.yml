@@ -23,6 +23,10 @@ spring:
       max-request-size: 6MB
 
 nicheflow:
+  booking-completion:
+    enabled: true
+    fixed-delay-ms: 60000
+    initial-delay-ms: 60000
   mail:
     from: ${NICHEFLOW_MAIL_FROM:}
   frontend-url: ${NICHEFLOW_FRONTEND_URL:http://localhost:5173}

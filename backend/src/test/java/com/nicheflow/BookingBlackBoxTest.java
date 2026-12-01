@@ -29,8 +29,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
+import com.nicheflow.model.BookingStatus;
+import com.nicheflow.repository.BookingRepository;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -46,6 +49,9 @@ class BookingBlackBoxTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private BookingRepository bookingRepository;
 
     // =================================================================
     // CREATE (BK-01): equivalence classes on who and what is booked
@@ -199,6 +205,62 @@ class BookingBlackBoxTest {
         changeStatus(customer, bookingId, "confirm")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
+    }
+
+    @Test
+    void expiredConfirmedBookingIsAutomaticallyCompleted() throws Exception {
+        String supplier = login("SUPPLIER");
+        long listingId = createListing(supplier);
+        String customer = login("CUSTOMER");
+        MvcResult created = book(customer, listingId,
+                "2020-03-01T10:00:00Z", "2020-03-01T11:00:00Z")
+                .andExpect(status().isCreated())
+                .andReturn();
+        long bookingId = ((Number) JsonPath.read(
+                created.getResponse().getContentAsString(), "$.id"))
+                .longValue();
+        changeStatus(customer, bookingId, "confirm")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"));
+
+        assertThat(bookingRepository.findById(bookingId).orElseThrow()
+                .getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+
+        mockMvc.perform(get("/api/account")
+                .header(HttpHeaders.AUTHORIZATION, bearer(supplier)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookings[0].status")
+                        .value("COMPLETED"));
+
+        assertThat(bookingRepository.findById(bookingId).orElseThrow()
+                .getStatus()).isEqualTo(BookingStatus.COMPLETED);
+    }
+
+    @Test
+    void expiredAcceptedBookingIsCompletedWhenSupplierLoadsAccount()
+            throws Exception {
+        String supplier = login("SUPPLIER");
+        long listingId = createListing(supplier);
+        String customer = login("CUSTOMER");
+        MvcResult created = book(customer, listingId,
+                "2020-03-01T10:00:00Z", "2020-03-01T11:00:00Z")
+                .andExpect(status().isCreated())
+                .andReturn();
+        long bookingId = ((Number) JsonPath.read(
+                created.getResponse().getContentAsString(), "$.id"))
+                .longValue();
+        changeStatus(supplier, bookingId, "accept")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+
+        mockMvc.perform(get("/api/account")
+                .header(HttpHeaders.AUTHORIZATION, bearer(supplier)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookings[0].status")
+                        .value("COMPLETED"));
+
+        assertThat(bookingRepository.findById(bookingId).orElseThrow()
+                .getStatus()).isEqualTo(BookingStatus.COMPLETED);
     }
 
     @Test

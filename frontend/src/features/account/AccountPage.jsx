@@ -781,7 +781,9 @@ function AccountPage() {
                                                     onClick={() => toggleReview(booking)}>
                                                     {booking.reviewedByCaller
                                                         ? 'See reviews'
-                                                        : 'Review'}
+                                                        : session.user.role === 'SUPPLIER'
+                                                            ? 'Review customer'
+                                                            : 'Review supplier'}
                                                 </button>
                                             )}
                                             {session.user.role === 'CUSTOMER' &&

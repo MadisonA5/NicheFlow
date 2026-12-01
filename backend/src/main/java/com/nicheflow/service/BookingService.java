@@ -236,10 +236,22 @@ public class BookingService {
         // To refuse a caller who is not a party on this edge
         rejectUnauthorizedTransition(caller, booking, nextStatus);
 
+        if (nextStatus == BookingStatus.COMPLETED
+                && booking.getEndTime().isAfter(Instant.now())) {
+            throw new InvalidBookingTransitionException(
+                    booking.getStatus(), nextStatus);
+        }
+
         // To store the next status on the loaded row
         booking.setStatus(nextStatus);
 
         return bookingRepository.save(booking);
+    }
+
+    @Transactional
+    public int completeExpiredBookings(Instant now) {
+        return bookingRepository
+                .completeAcceptedOrConfirmedBookingsThatHaveEnded(now);
     }
 
     /**
