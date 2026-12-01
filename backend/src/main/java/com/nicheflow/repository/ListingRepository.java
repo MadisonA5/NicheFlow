@@ -63,15 +63,17 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
 
     /**
      * searchActive - This function returns one page of active
-     * listings whose title contains the keyword (case-insensitive)
-     * and whose category equals the given category. Optional min
-     * and max prices bound the range inclusively. A null filter is
-     * skipped. Supplier is fetched so ListingResponse can read the
-     * owner after the transaction ends.
+     * listings matching a keyword in their title, category, location,
+     * or description, plus an optional location fragment and
+     * case-insensitive exact category. Optional min and max prices bound
+     * the range inclusively.
+     * Supplier is fetched so ListingResponse can read the owner after
+     * the transaction ends.
      *
      * Parameters:
-     * keyword - The already-escaped title fragment, or an empty string
-     * category - The exact category, or an empty string
+     * keyword - The already-escaped search fragment, or an empty string
+     * location - The already-escaped location fragment, or empty
+     * category - The category, or an empty string
      * hasMinPrice - Whether to apply the inclusive lower price
      * minPrice - The lower price, or zero when its filter is omitted
      * hasMaxPrice - Whether to apply the inclusive upper price
@@ -85,10 +87,15 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
             JOIN FETCH listing.supplier
             WHERE listing.active = true
               AND (:keyword = ''
-                   OR LOWER(listing.title) LIKE LOWER(
-                           CONCAT('%', :keyword, '%')) ESCAPE '\\')
+                   OR LOWER(listing.title) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '\\'
+                   OR LOWER(listing.category) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '\\'
+                   OR LOWER(listing.location) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '\\'
+                   OR LOWER(listing.description) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '\\')
+              AND (:location = ''
+                   OR LOWER(listing.location) LIKE LOWER(
+                           CONCAT('%', :location, '%')) ESCAPE '\\')
               AND (:category = ''
-                   OR listing.category = :category)
+                   OR LOWER(listing.category) = LOWER(:category))
               AND (:hasMinPrice = false
                    OR listing.price >= :minPrice)
               AND (:hasMaxPrice = false
@@ -98,16 +105,22 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
             SELECT COUNT(listing) FROM Listing listing
             WHERE listing.active = true
               AND (:keyword = ''
-                   OR LOWER(listing.title) LIKE LOWER(
-                           CONCAT('%', :keyword, '%')) ESCAPE '\\')
+                   OR LOWER(listing.title) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '\\'
+                   OR LOWER(listing.category) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '\\'
+                   OR LOWER(listing.location) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '\\'
+                   OR LOWER(listing.description) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '\\')
+              AND (:location = ''
+                   OR LOWER(listing.location) LIKE LOWER(
+                           CONCAT('%', :location, '%')) ESCAPE '\\')
               AND (:category = ''
-                   OR listing.category = :category)
+                   OR LOWER(listing.category) = LOWER(:category))
               AND (:hasMinPrice = false
                    OR listing.price >= :minPrice)
               AND (:hasMaxPrice = false
                    OR listing.price <= :maxPrice)
             """)
     Page<Listing> searchActive(@Param("keyword") String keyword,
+            @Param("location") String location,
             @Param("category") String category,
             @Param("hasMinPrice") boolean hasMinPrice,
             @Param("minPrice") BigDecimal minPrice,

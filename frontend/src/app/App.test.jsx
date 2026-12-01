@@ -13,10 +13,58 @@ function singleListingResponse(url) {
         : {ok: false, status: 404, json: async () => ({})})
 }
 
+function listingSearchResponse(url) {
+    if (!String(url).startsWith('/api/listings?')) return null
+    const params = new URL(url, 'http://localhost').searchParams
+    const keyword = (params.get('keyword') ?? '').trim().toLowerCase()
+    const location = (params.get('location') ?? '').trim().toLowerCase()
+    const category = params.get('category') ?? ''
+    const minPrice = params.has('minPrice') ? Number(params.get('minPrice')) : null
+    const maxPrice = params.has('maxPrice') ? Number(params.get('maxPrice')) : null
+    const sortBy = params.get('sortBy') ?? 'featured'
+    const page = Number(params.get('page') ?? 0)
+    const size = Number(params.get('size') ?? 20)
+    const results = listings.filter((listing) => {
+        const keywordMatch = !keyword || [
+            listing.title, listing.category, listing.location, listing.description,
+        ].some((value) => value.toLowerCase().includes(keyword))
+        return keywordMatch
+            && (!location || listing.location.toLowerCase().includes(location))
+            && (!category || listing.category === category)
+            && (minPrice === null || listing.price >= minPrice)
+            && (maxPrice === null || listing.price <= maxPrice)
+    })
+    if (sortBy === 'price-ascending') results.sort((a, b) => a.price - b.price || a.id - b.id)
+    if (sortBy === 'price-descending') results.sort((a, b) => b.price - a.price || a.id - b.id)
+    if (sortBy === 'title') results.sort((a, b) => a.title.localeCompare(b.title) || a.id - b.id)
+    return Promise.resolve({
+        ok: true,
+        json: async () => ({
+            items: results.slice(page * size, (page + 1) * size)
+                .map((item) => ({...item, supplierId: 1, active: true})),
+            page,
+            size,
+            totalElements: results.length,
+            totalPages: Math.ceil(results.length / size),
+        }),
+    })
+}
+
+function listingPage(items) {
+    return {
+        items,
+        page: 0,
+        size: 20,
+        totalElements: items.length,
+        totalPages: Math.ceil(items.length / 20),
+    }
+}
+
 describe('NicheFlow landing page', () => {
     beforeEach(() => {
         localStorage.clear()
-        vi.stubGlobal('fetch', vi.fn((url) => singleListingResponse(url) ?? Promise.resolve({
+        vi.stubGlobal('fetch', vi.fn((url) => singleListingResponse(url)
+            ?? listingSearchResponse(url) ?? Promise.resolve({
             ok: true,
             json: async () => ({
                 items: listings.map(({
@@ -36,6 +84,10 @@ describe('NicheFlow landing page', () => {
                     supplierId: 1,
                     active: true,
                 })),
+                page: 0,
+                size: 20,
+                totalElements: 3,
+                totalPages: 1,
             }),
         })))
     })
@@ -112,7 +164,7 @@ describe('NicheFlow landing page', () => {
         expect(screen.getByText('1 listing found')).toBeInTheDocument()
     })
 
-    it('finds a listing that is on the second page of results', async () => {
+    it('paginates through server-provided listing pages', async () => {
         // 21 active listings, served 20 per page like the real backend
         const pagedListings = Array.from({length: 21}, (_, index) => ({
             id: index + 1,
@@ -140,16 +192,20 @@ describe('NicheFlow landing page', () => {
         }))
         render(<App/>)
 
-        fireEvent.change(
-            screen.getByRole('searchbox', {name: 'What are you looking for?'}),
-            {target: {value: 'Test Listing 21'}},
-        )
-        fireEvent.click(screen.getByRole('button', {name: 'Search'}))
-
+        expect(await screen.findAllByRole('article')).toHaveLength(20)
+        expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', {name: 'Next'}))
         expect(
             await screen.findByRole('heading', {name: 'Test Listing 21'}),
         ).toBeInTheDocument()
-        expect(screen.getByText('1 listing found')).toBeInTheDocument()
+        expect(screen.getAllByRole('article')).toHaveLength(1)
+        expect(screen.getByText('Page 2 of 2')).toBeInTheDocument()
+
+        fireEvent.change(screen.getByRole('spinbutton', {
+            name: 'Minimum price per day',
+        }), {target: {value: '10'}})
+        expect(await screen.findAllByRole('article')).toHaveLength(20)
+        expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
     })
 
     it('filters by location and matches it together with the keyword', async () => {
@@ -199,6 +255,20 @@ describe('NicheFlow landing page', () => {
         expect(await screen.findAllByRole('article')).toHaveLength(1)
         expect(screen.getByRole('heading', {name: 'Weekend bike rental'})).toBeInTheDocument()
         expect(screen.getByText(/Outdoor.*Up to \$30/)).toBeInTheDocument()
+    })
+
+    it('filters by an inclusive minimum price', async () => {
+        render(<App/>)
+
+        fireEvent.change(screen.getByRole('spinbutton', {
+            name: 'Minimum price per day',
+        }), {target: {value: '38'}})
+
+        expect(await screen.findAllByRole('article')).toHaveLength(2)
+        expect(screen.getByRole('heading', {name: 'Sunny garden studio'}))
+            .toBeInTheDocument()
+        expect(screen.getByRole('heading', {name: 'Backyard dinner spot'}))
+            .toBeInTheDocument()
     })
 
     it('sorts results by price and clears all search and filter criteria', async () => {
@@ -260,7 +330,7 @@ describe('NicheFlow landing page', () => {
         const fetchMock = vi.fn()
             .mockResolvedValueOnce({
                 ok: true,
-                json: async () => ({items: []}),
+                json: async () => listingPage([]),
             })
             .mockResolvedValueOnce({
                 ok: true,
@@ -336,7 +406,7 @@ describe('NicheFlow landing page', () => {
             }
             return Promise.resolve({
                 ok: true,
-                json: async () => ({items: []}),
+                json: async () => listingPage([]),
             })
         })
         vi.stubGlobal('fetch', fetchMock)
@@ -415,7 +485,7 @@ describe('NicheFlow landing page', () => {
                         endTime: '2026-11-02T15:00:00Z',
                     }],
                 }
-                : {items: []}),
+                : listingPage([])),
         }))
         vi.stubGlobal('fetch', fetchMock)
         render(<App/>)
@@ -496,7 +566,7 @@ describe('NicheFlow landing page', () => {
                     }],
                     bookings: [],
                 }
-                : {items: []}),
+                : listingPage([])),
         })))
         render(<App/>)
 
@@ -534,7 +604,7 @@ describe('NicheFlow landing page', () => {
                 if (url === '/api/account') {
                     return {listings: [], bookings: [booking]}
                 }
-                return {items: []}
+                return listingPage([])
             },
         }))
         vi.stubGlobal('fetch', fetchMock)
@@ -576,7 +646,7 @@ describe('NicheFlow landing page', () => {
                 if (url === '/api/account') {
                     return {listings: [], bookings: [booking]}
                 }
-                return {items: []}
+                return listingPage([])
             },
         }))
         vi.stubGlobal('fetch', fetchMock)
@@ -615,7 +685,7 @@ describe('NicheFlow landing page', () => {
             ok: true,
             json: async () => (url === '/api/account'
                 ? {listings: [], bookings: [booking]}
-                : {items: []}),
+                : listingPage([])),
         })))
         render(<App/>)
 
@@ -646,7 +716,7 @@ describe('NicheFlow landing page', () => {
             ok: true,
             json: async () => (url === '/api/account'
                 ? {listings: [], bookings: [booking]}
-                : {items: []}),
+                : listingPage([])),
         })))
         render(<App/>)
 
@@ -685,7 +755,7 @@ describe('NicheFlow landing page', () => {
                 ok: true,
                 json: async () => (url === '/api/account'
                     ? {listings: [listing], bookings: []}
-                    : {items: []}),
+                    : listingPage([])),
             })
         })
         vi.stubGlobal('fetch', fetchMock)
@@ -749,7 +819,7 @@ describe('NicheFlow landing page', () => {
                 ok: true,
                 json: async () => (url === '/api/account'
                     ? {listings: [listing], bookings: []}
-                    : {items: []}),
+                    : listingPage([])),
             })
         })
         vi.stubGlobal('fetch', fetchMock)
@@ -851,7 +921,7 @@ describe('NicheFlow landing page', () => {
                 ok: true,
                 json: async () => (url === '/api/account'
                     ? {listings: [listing], bookings: []}
-                    : {items: []}),
+                    : listingPage([])),
             })
         })
         vi.stubGlobal('fetch', fetchMock)
@@ -927,7 +997,7 @@ describe('NicheFlow landing page', () => {
                 ok: true,
                 json: async () => (url === '/api/account'
                     ? {listings: [listing], bookings: []}
-                    : {items: []}),
+                    : listingPage([])),
             })
         })
         vi.stubGlobal('fetch', fetchMock)
@@ -986,7 +1056,7 @@ describe('NicheFlow landing page', () => {
                 ok: true,
                 json: async () => (url === '/api/account'
                     ? {listings: [], bookings: [booking]}
-                    : {items: []}),
+                    : listingPage([])),
             })
         })
         vi.stubGlobal('fetch', fetchMock)
@@ -1062,7 +1132,7 @@ describe('NicheFlow landing page', () => {
                 }
                 return url === '/api/account'
                     ? {listings: [], bookings: [booking]}
-                    : {items: []}
+                    : listingPage([])
             },
         })))
         render(<App/>)
@@ -1110,7 +1180,7 @@ describe('NicheFlow landing page', () => {
                 ok: true,
                 json: async () => (url === '/api/account'
                     ? {listings: [], bookings: [booking]}
-                    : {items: []}),
+                    : listingPage([])),
             })
         })
         vi.stubGlobal('fetch', fetchMock)
@@ -1146,7 +1216,7 @@ describe('NicheFlow landing page', () => {
             ok: true,
             json: async () => (url === '/api/account'
                 ? {listings: [], bookings: [booking]}
-                : {items: []}),
+                : listingPage([])),
         }))
         vi.stubGlobal('fetch', fetchMock)
         render(<App/>)
@@ -1179,7 +1249,7 @@ describe('NicheFlow landing page', () => {
             ok: true,
             json: async () => (url === '/api/account'
                 ? {listings: [], bookings}
-                : {items: []}),
+                : listingPage([])),
         }))
         vi.stubGlobal('fetch', fetchMock)
         render(<App/>)
@@ -1213,7 +1283,7 @@ describe('NicheFlow landing page', () => {
             ok: true,
             json: async () => (url === '/api/account'
                 ? {listings: [], bookings: [booking]}
-                : {items: []}),
+                : listingPage([])),
         })))
         render(<App/>)
 
@@ -1247,7 +1317,7 @@ describe('NicheFlow landing page', () => {
                 ok: true,
                 json: async () => (url === '/api/account'
                     ? {listings: [listing], bookings: []}
-                    : {items: []}),
+                    : listingPage([])),
             })
         })
         vi.stubGlobal('fetch', fetchMock)
@@ -1272,7 +1342,7 @@ describe('NicheFlow landing page', () => {
         const fetchMock = vi.fn()
             .mockResolvedValueOnce({
                 ok: true,
-                json: async () => ({items: []}),
+                json: async () => listingPage([]),
             })
             .mockResolvedValueOnce({
                 ok: true,
@@ -1388,6 +1458,10 @@ describe('NicheFlow landing page', () => {
                         supplierId: 1,
                         active: true,
                     })),
+                    page: 0,
+                    size: 20,
+                    totalElements: 3,
+                    totalPages: 1,
                 }),
             })
         }))
@@ -1452,6 +1526,10 @@ describe('NicheFlow landing page', () => {
                         supplierId: 1,
                         active: true,
                     })),
+                    page: 0,
+                    size: 20,
+                    totalElements: 3,
+                    totalPages: 1,
                 }),
             })
         }))
@@ -1496,7 +1574,11 @@ describe('NicheFlow landing page', () => {
                     items: listings.map((listing) => ({
                         ...listing,
                         active: true,
-                    }))
+                    })),
+                    page: 0,
+                    size: 20,
+                    totalElements: 3,
+                    totalPages: 1,
                 }),
             })
         })
@@ -1581,7 +1663,7 @@ describe('NicheFlow landing page', () => {
                     startTime: `${formatDate(tomorrow)}T00:00:00Z`,
                     endTime: `${formatDate(checkoutBoundary)}T00:00:00Z`,
                 }]
-                : {items: listings.map((listing) => ({...listing, active: true}))},
+                : listingPage(listings.map((listing) => ({...listing, active: true}))),
         }))
         vi.stubGlobal('fetch', fetchMock)
         render(<App/>)

@@ -107,6 +107,41 @@ class ListingSearchBlackBoxTest {
         search(token, params).andExpect(status().isBadRequest());
     }
 
+    @Test
+    void locationKeywordAndSortAreAppliedByTheSearchEndpoint()
+            throws Exception {
+        String token = loginAsNewSupplier();
+        String marker = marker();
+        Seed expensive = seed(token, "Workshop " + marker, "Workspace",
+                "50.00", "Calgary, AB", "maker-note");
+        Seed affordable = seed(token, "Studio " + marker, "Workspace",
+                "20.00", "Calgary South", "quiet space");
+        seed(token, "Workshop " + marker, "Workspace", "10.00",
+                "Airdrie, AB", "maker-note");
+
+        Map<String, String> descriptionSearch = new LinkedHashMap<>();
+        descriptionSearch.put("keyword", "maker-note");
+        descriptionSearch.put("location", "Calgary");
+        MvcResult descriptionResult = search(token, descriptionSearch)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andReturn();
+        assertThat(orderedIdsOf(descriptionResult))
+                .containsExactly(expensive.id());
+
+        Map<String, String> sortedSearch = new LinkedHashMap<>();
+        sortedSearch.put("keyword", marker);
+        sortedSearch.put("location", "Calgary");
+        sortedSearch.put("category", "Workspace");
+        sortedSearch.put("sortBy", "price-ascending");
+        MvcResult sortedResult = search(token, sortedSearch)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andReturn();
+        assertThat(orderedIdsOf(sortedResult))
+                .containsExactly(affordable.id(), expensive.id());
+    }
+
     /** B8-B11 - Price parameter limits (>= 0.00, at most 8.2 digits). */
     @ParameterizedTest(name = "minPrice={0} -> HTTP {1}")
     @CsvSource({
@@ -232,13 +267,13 @@ class ListingSearchBlackBoxTest {
     }
 
     /**
-     * E6-E9 - Category classes: exact, wrong case, padded with
+     * E6-E9 - Category classes: exact, different case, padded with
      * spaces, blank, and a category nobody uses.
      */
     @ParameterizedTest(name = "category=''{0}'' -> {1} match(es)")
     @CsvSource(quoteCharacter = '"', value = {
             "\"SPORTS\",2",        // E6 exact match
-            "\"sports\",0",        // E7 wrong case: match is exact
+            "\"sports\",2",        // E7 case-insensitive match
             "\"  SPORTS  \",2",    // E8 padding trimmed
             "\"  \",3",            // E9 blank: filter skipped
             "\"TOYS\",0",          // E10 unused category
@@ -376,14 +411,29 @@ class ListingSearchBlackBoxTest {
                 .collect(Collectors.toSet());
     }
 
+    private static List<Long> orderedIdsOf(MvcResult result)
+            throws Exception {
+        List<Number> ids = JsonPath.read(
+                result.getResponse().getContentAsString(),
+                "$.items[*].id");
+        return ids.stream().map(Number::longValue).toList();
+    }
+
     private Seed seed(String token, String title, String category,
             String price) throws Exception {
+        return seed(token, title, category, price, "Camrose", "Test listing");
+    }
+
+    private Seed seed(String token, String title, String category,
+            String price, String location, String description)
+            throws Exception {
         MvcResult result = mockMvc.perform(post("/api/listings")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"title":"%s","category":"%s","price":%s,"location":"Camrose","description":"Test listing"}
-                        """.formatted(title, category, price)))
+                        {"title":"%s","category":"%s","price":%s,"location":"%s","description":"%s"}
+                        """.formatted(title, category, price, location,
+                        description)))
                 .andExpect(status().isCreated())
                 .andReturn();
         Number id = JsonPath.read(

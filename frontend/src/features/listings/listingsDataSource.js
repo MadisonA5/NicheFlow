@@ -63,3 +63,32 @@ export async function getListings() {
 
     return listings.map(withArtwork)
 }
+
+export async function searchListings(criteria, page = 0, size = 20) {
+    const session = getSession()
+    const headers = session
+        ? {Authorization: `Bearer ${session.token}`}
+        : undefined
+    const params = new URLSearchParams({page: String(page), size: String(size)})
+    for (const key of ['keyword', 'location', 'category', 'minPrice', 'maxPrice', 'sortBy']) {
+        const value = criteria[key]
+        if (value !== '' && value != null) params.set(key, value)
+    }
+
+    const response = await fetch(`/api/listings?${params}`, {headers})
+    if (!response.ok) {
+        throw new Error(`Listings request failed (${response.status}).`)
+    }
+
+    const result = await response.json()
+    if (!result || !Array.isArray(result.items)
+        || !Number.isInteger(result.totalElements)
+        || !Number.isInteger(result.totalPages)) {
+        throw new Error('Listings response was not in the expected format.')
+    }
+
+    return {
+        ...result,
+        items: result.items.map(withArtwork),
+    }
+}
