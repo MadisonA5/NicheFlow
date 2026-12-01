@@ -8,35 +8,39 @@ import BookingPage from '../features/listings/BookingPage'
 import CreateListingPage from '../features/listings/CreateListingPage'
 import ListingCard from '../features/listings/ListingCard'
 import ListingDetailPage from '../features/listings/ListingDetailPage'
-import {getListings} from '../features/listings/listingsDataSource'
-import {filterListings} from '../features/search/filterListings'
+import {searchListings} from '../features/listings/listingsDataSource'
 import SearchBar from '../features/search/SearchBar'
 import '../styles/App.css'
 
 function HomePage() {
     const [session, setSession] = useState(getSession)
     const [listings, setListings] = useState([])
+    const [totalElements, setTotalElements] = useState(0)
+    const [totalPages, setTotalPages] = useState(0)
+    const [page, setPage] = useState(0)
     const [isLoading, setIsLoading] = useState(true)
     const [loadError, setLoadError] = useState('')
     const [search, setSearch] = useState({
         keyword: '',
         location: '',
         category: '',
+        minPrice: '',
         maxPrice: '',
         sortBy: 'featured',
     })
     const [hasSearched, setHasSearched] = useState(false)
     const [searchResetKey, setSearchResetKey] = useState(0)
-    const filteredListings = filterListings(listings, search)
     const hasCustomizedResults =
         hasSearched ||
         search.category !== '' ||
+        search.minPrice !== '' ||
         search.maxPrice !== '' ||
         search.sortBy !== 'featured'
     const activeCriteria = [
         search.keyword.trim(),
         search.location.trim(),
         search.category,
+        search.minPrice !== '' ? `From $${search.minPrice}` : '',
         search.maxPrice !== '' ? `Up to $${search.maxPrice}` : '',
         search.sortBy === 'price-ascending'
             ? 'Price: low to high'
@@ -50,12 +54,20 @@ function HomePage() {
     useEffect(() => {
         let isCurrent = true
 
-        getListings()
-            .then((results) => {
-                if (isCurrent) setListings(results)
+        searchListings(search, page)
+            .then((result) => {
+                if (!isCurrent) return
+                setListings(result.items)
+                setTotalElements(result.totalElements)
+                setTotalPages(result.totalPages)
             })
             .catch((error) => {
-                if (isCurrent) setLoadError(error.message)
+                if (isCurrent) {
+                    setListings([])
+                    setTotalElements(0)
+                    setTotalPages(0)
+                    setLoadError(error.message)
+                }
             })
             .finally(() => {
                 if (isCurrent) setIsLoading(false)
@@ -64,33 +76,50 @@ function HomePage() {
         return () => {
             isCurrent = false
         }
-    }, [])
+    }, [search, page])
+
+    function prepareSearch() {
+        setIsLoading(true)
+        setLoadError('')
+    }
 
     function handleSearch(searchCriteria) {
+        prepareSearch()
         setSearch((currentSearch) => ({
             ...currentSearch,
             keyword: searchCriteria.keyword,
             location: searchCriteria.location,
         }))
+        setPage(0)
         setHasSearched(true)
     }
 
     function handleFilterChange(event) {
         const {name, value} = event.target
+        prepareSearch()
         setSearch((currentSearch) => ({...currentSearch, [name]: value}))
+        setPage(0)
         setHasSearched(true)
     }
 
     function clearFilters() {
+        prepareSearch()
         setSearch({
             keyword: '',
             location: '',
             category: '',
+            minPrice: '',
             maxPrice: '',
             sortBy: 'featured',
         })
+        setPage(0)
         setHasSearched(false)
         setSearchResetKey((key) => key + 1)
+    }
+
+    function changePage(nextPage) {
+        prepareSearch()
+        setPage(nextPage)
     }
 
     return (
@@ -177,12 +206,23 @@ function HomePage() {
                                 onChange={handleFilterChange}
                             >
                                 <option value="">All categories</option>
-                                {[...new Set(listings.map((listing) => listing.category))]
-                                    .sort((first, second) => first.localeCompare(second))
+                                {['Workspace', 'Outdoor', 'Events', 'Services', 'Other']
                                     .map((category) => (
                                         <option key={category} value={category}>{category}</option>
                                     ))}
                             </select>
+                        </label>
+                        <label>
+                            <span>Minimum price per day</span>
+                            <input
+                                name="minPrice"
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                placeholder="Any price"
+                                value={search.minPrice}
+                                onChange={handleFilterChange}
+                            />
                         </label>
                         <label>
                             <span>Maximum price per day</span>
@@ -190,7 +230,7 @@ function HomePage() {
                                 name="maxPrice"
                                 type="number"
                                 min="0"
-                                step="1"
+                                step="0.01"
                                 placeholder="Any price"
                                 value={search.maxPrice}
                                 onChange={handleFilterChange}
@@ -219,17 +259,17 @@ function HomePage() {
 
                     {hasCustomizedResults && !isLoading && !loadError && (
                         <p className="search-result-count" aria-live="polite">
-                            {filteredListings.length}{' '}
-                            {filteredListings.length === 1 ? 'listing' : 'listings'} found
+                            {totalElements}{' '}
+                            {totalElements === 1 ? 'listing' : 'listings'} found
                         </p>
                     )}
                     {isLoading ? (
                         <p className="empty-results" role="status">Loading listings…</p>
                     ) : loadError ? (
                         <p className="empty-results" role="alert">{loadError}</p>
-                    ) : filteredListings.length > 0 ? (
+                    ) : listings.length > 0 ? (
                         <div className="listing-grid">
-                            {filteredListings.map((listing) => (
+                            {listings.map((listing) => (
                                 <ListingCard key={listing.id} listing={listing}/>
                             ))}
                         </div>
@@ -237,6 +277,25 @@ function HomePage() {
                         <p className="empty-results" role="status">
                             No listings match your search. Try different keywords or location.
                         </p>
+                    )}
+                    {!isLoading && !loadError && totalPages > 1 && (
+                        <nav className="listing-pagination" aria-label="Listing pages">
+                            <button
+                                type="button"
+                                disabled={page === 0}
+                                onClick={() => changePage(page - 1)}
+                            >
+                                Previous
+                            </button>
+                            <span>Page {page + 1} of {totalPages}</span>
+                            <button
+                                type="button"
+                                disabled={page + 1 >= totalPages}
+                                onClick={() => changePage(page + 1)}
+                            >
+                                Next
+                            </button>
+                        </nav>
                     )}
                 </section>
 

@@ -82,7 +82,8 @@ class SearchBoundaryValueTest {
         listingService.search(null, null, null, null, page, 20);
 
         // To read the page request the service built
-        verify(listingRepository).searchActive(eq(""), eq(""), eq(false),
+        verify(listingRepository).searchActive(eq(""), eq(""), eq(""),
+                eq(false),
                 eq(BigDecimal.ZERO), eq(false), eq(BigDecimal.ZERO),
                 pageableCaptor.capture());
         assertThat(pageableCaptor.getValue().getPageNumber())
@@ -117,7 +118,8 @@ class SearchBoundaryValueTest {
 
         listingService.search(null, null, null, null, 1, size);
 
-        verify(listingRepository).searchActive(eq(""), eq(""), eq(false),
+        verify(listingRepository).searchActive(eq(""), eq(""), eq(""),
+                eq(false),
                 eq(BigDecimal.ZERO), eq(false), eq(BigDecimal.ZERO),
                 pageableCaptor.capture());
         assertThat(pageableCaptor.getValue().getPageSize())
@@ -150,11 +152,11 @@ class SearchBoundaryValueTest {
                     .hasMessage("minPrice cannot be greater than maxPrice");
 
             verify(listingRepository, never()).searchActive(any(), any(),
-                    anyBoolean(), any(), anyBoolean(), any(), any());
+                    any(), anyBoolean(), any(), anyBoolean(), any(), any());
             return;
         }
 
-        given(listingRepository.searchActive(eq(""), eq(""),
+        given(listingRepository.searchActive(eq(""), eq(""), eq(""),
                 eq(minPrice != null), samePrice(minPrice),
                 eq(maxPrice != null), samePrice(maxPrice),
                 any(Pageable.class)))
@@ -164,7 +166,7 @@ class SearchBoundaryValueTest {
         assertThat(listingService.search(null, null, minPrice, maxPrice,
                 null, null).getContent()).isEmpty();
 
-        verify(listingRepository).searchActive(eq(""), eq(""),
+        verify(listingRepository).searchActive(eq(""), eq(""), eq(""),
                 eq(minPrice != null), samePrice(minPrice),
                 eq(maxPrice != null), samePrice(maxPrice),
                 any(Pageable.class));
@@ -196,7 +198,8 @@ class SearchBoundaryValueTest {
      * because omitted keyword, category, and prices use sentinels.
      */
     private void givenEmptySearch() {
-        given(listingRepository.searchActive(eq(""), eq(""), anyBoolean(),
+        given(listingRepository.searchActive(eq(""), eq(""), eq(""),
+                anyBoolean(),
                 any(BigDecimal.class), anyBoolean(), any(BigDecimal.class),
                 any(Pageable.class)))
                 .willReturn(new PageImpl<>(List.of()));

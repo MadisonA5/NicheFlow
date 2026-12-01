@@ -305,8 +305,8 @@ class ListingControllerTest {
                 "$2a$10$hashed", Role.SUPPLIER);
         Listing hit = TestListings.withId(3L, "Red Kayak", "SPORTS",
                 new BigDecimal("25.00"), owner);
-        given(listingService.search("kayak", "SPORTS", null, null, null,
-                null)).willReturn(new PageImpl<>(List.of(hit)));
+        given(listingService.search("kayak", null, "SPORTS", null, null,
+                null, null, null)).willReturn(new PageImpl<>(List.of(hit)));
 
         mockMvc.perform(get("/api/listings")
                 .param("keyword", "kayak")
@@ -317,8 +317,8 @@ class ListingControllerTest {
                 .andExpect(jsonPath("$.items[0].title").value("Red Kayak"))
                 .andExpect(jsonPath("$.items[0].active").value(true));
 
-        verify(listingService).search("kayak", "SPORTS", null, null,
-                null, null);
+        verify(listingService).search("kayak", null, "SPORTS", null, null,
+                null, null, null);
     }
 
     /**
@@ -330,7 +330,8 @@ class ListingControllerTest {
         given(jwtService.parse("customer-token"))
                 .willReturn(new AuthenticatedUser(9L, "bob@example.com",
                         Role.CUSTOMER));
-        given(listingService.search(null, null, null, null, null, null))
+        given(listingService.search(null, null, null, null, null, null,
+                null, null))
                 .willReturn(new PageImpl<>(List.of()));
 
         mockMvc.perform(get("/api/listings")
@@ -348,7 +349,8 @@ class ListingControllerTest {
      */
     @Test
     void searchWithoutATokenIsPublic() throws Exception {
-        given(listingService.search(null, null, null, null, null, null))
+        given(listingService.search(null, null, null, null, null, null,
+                null, null))
                 .willReturn(new PageImpl<>(List.of()));
 
         mockMvc.perform(get("/api/listings"))
@@ -356,7 +358,8 @@ class ListingControllerTest {
                 .andExpect(jsonPath("$.items").isArray())
                 .andExpect(jsonPath("$.items").isEmpty());
 
-        verify(listingService).search(null, null, null, null, null, null);
+        verify(listingService).search(null, null, null, null, null, null,
+                null, null);
     }
 
     /**
@@ -372,7 +375,8 @@ class ListingControllerTest {
                 "$2a$10$hashed", Role.SUPPLIER);
         Listing hit = TestListings.withId(3L, "Red Kayak", "SPORTS",
                 new BigDecimal("25.00"), owner);
-        given(listingService.search(null, null, null, null, null, null))
+        given(listingService.search(null, null, null, null, null, null,
+                null, null))
                 .willReturn(new PageImpl<>(List.of(hit)));
 
         // To let a visitor browse without a JWT
@@ -411,9 +415,9 @@ class ListingControllerTest {
         given(jwtService.parse("customer-token"))
                 .willReturn(new AuthenticatedUser(9L, "bob@example.com",
                         Role.CUSTOMER));
-        given(listingService.search(eq("kayak"), eq("SPORTS"),
+        given(listingService.search(eq("kayak"), isNull(), eq("SPORTS"),
                 eq(new BigDecimal("10.00")), eq(new BigDecimal("50.00")),
-                eq(2), eq(5))).willReturn(new PageImpl<>(List.of()));
+                eq(2), eq(5), isNull())).willReturn(new PageImpl<>(List.of()));
 
         mockMvc.perform(get("/api/listings")
                 .param("keyword", "kayak")
@@ -426,9 +430,19 @@ class ListingControllerTest {
                         "Bearer customer-token"))
                 .andExpect(status().isOk());
 
-        verify(listingService).search(eq("kayak"), eq("SPORTS"),
+        verify(listingService).search(eq("kayak"), isNull(), eq("SPORTS"),
                 eq(new BigDecimal("10.00")), eq(new BigDecimal("50.00")),
-                eq(2), eq(5));
+                eq(2), eq(5), isNull());
+    }
+
+    @Test
+    void searchRejectsAnUnsupportedSortOrder() throws Exception {
+        mockMvc.perform(get("/api/listings")
+                .param("sortBy", "supplierEmail"))
+                .andExpect(status().isBadRequest());
+
+        verify(listingService, never()).search(any(), any(), any(), any(),
+                any(), any(), any(), any());
     }
 
     /**
@@ -440,9 +454,9 @@ class ListingControllerTest {
         given(jwtService.parse("customer-token"))
                 .willReturn(new AuthenticatedUser(9L, "bob@example.com",
                         Role.CUSTOMER));
-        given(listingService.search(isNull(), isNull(),
+        given(listingService.search(isNull(), isNull(), isNull(),
                 eq(new BigDecimal("50.00")), eq(new BigDecimal("10.00")),
-                isNull(), isNull()))
+                isNull(), isNull(), isNull()))
                 .willThrow(new InvalidSearchException(
                         "minPrice cannot be greater than maxPrice"));
 
@@ -625,8 +639,8 @@ class ListingControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.minPrice").exists());
 
-        verify(listingService, never()).search(any(), any(), any(),
-                any(), any(), any());
+        verify(listingService, never()).search(any(), any(), any(), any(),
+                any(), any(), any(), any());
     }
 
     /**
@@ -646,8 +660,8 @@ class ListingControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.maxPrice").exists());
 
-        verify(listingService, never()).search(any(), any(), any(),
-                any(), any(), any());
+        verify(listingService, never()).search(any(), any(), any(), any(),
+                any(), any(), any(), any());
     }
 
     /**
@@ -667,8 +681,8 @@ class ListingControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.minPrice").exists());
 
-        verify(listingService, never()).search(any(), any(), any(),
-                any(), any(), any());
+        verify(listingService, never()).search(any(), any(), any(), any(),
+                any(), any(), any(), any());
     }
 
     /**
@@ -688,8 +702,8 @@ class ListingControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.maxPrice").exists());
 
-        verify(listingService, never()).search(any(), any(), any(),
-                any(), any(), any());
+        verify(listingService, never()).search(any(), any(), any(), any(),
+                any(), any(), any(), any());
     }
 
     /**
@@ -703,7 +717,8 @@ class ListingControllerTest {
         given(jwtService.parse("customer-token"))
                 .willReturn(new AuthenticatedUser(9L, "bob@example.com",
                         Role.CUSTOMER));
-        given(listingService.search(null, null, null, null, 5, 20))
+        given(listingService.search(null, null, null, null, null, 5, 20,
+                null))
                 .willReturn(new PageImpl<>(List.of(),
                         PageRequest.of(5, 20), 25));
 

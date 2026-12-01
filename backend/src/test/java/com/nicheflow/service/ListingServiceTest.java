@@ -14,6 +14,7 @@ import java.util.Optional;
 
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -217,7 +218,7 @@ class ListingServiceTest {
      */
     @Test
     void searchTreatsBlankFiltersAsUnset() {
-        given(listingRepository.searchActive(eq(""), eq(""), eq(false),
+        given(listingRepository.searchActive(eq(""), eq(""), eq(""), eq(false),
                 eq(BigDecimal.ZERO), eq(false), eq(BigDecimal.ZERO),
                 any(Pageable.class)))
                 .willReturn(new PageImpl<>(List.of()));
@@ -225,7 +226,7 @@ class ListingServiceTest {
         assertThat(listingService.search("   ", "", null, null, null,
                 null).getContent()).isEmpty();
 
-        verify(listingRepository).searchActive(eq(""), eq(""), eq(false),
+        verify(listingRepository).searchActive(eq(""), eq(""), eq(""), eq(false),
                 eq(BigDecimal.ZERO), eq(false), eq(BigDecimal.ZERO),
                 any(Pageable.class));
     }
@@ -236,14 +237,14 @@ class ListingServiceTest {
      */
     @Test
     void searchEscapesLikeWildcardsInTheKeyword() {
-        given(listingRepository.searchActive(eq("100\\%"), eq(""),
+        given(listingRepository.searchActive(eq("100\\%"), eq(""), eq(""),
                 eq(false), eq(BigDecimal.ZERO), eq(false),
                 eq(BigDecimal.ZERO), any(Pageable.class)))
                 .willReturn(new PageImpl<>(List.of()));
 
         listingService.search("100%", null, null, null, null, null);
 
-        verify(listingRepository).searchActive(eq("100\\%"), eq(""),
+        verify(listingRepository).searchActive(eq("100\\%"), eq(""), eq(""),
                 eq(false), eq(BigDecimal.ZERO), eq(false),
                 eq(BigDecimal.ZERO), any(Pageable.class));
     }
@@ -254,7 +255,7 @@ class ListingServiceTest {
      */
     @Test
     void searchPassesTrimmedExactCategory() {
-        given(listingRepository.searchActive(eq(""), eq("SPORTS"),
+        given(listingRepository.searchActive(eq(""), eq(""), eq("SPORTS"),
                 eq(false), eq(BigDecimal.ZERO), eq(false),
                 eq(BigDecimal.ZERO), any(Pageable.class)))
                 .willReturn(new PageImpl<>(List.of()));
@@ -262,7 +263,7 @@ class ListingServiceTest {
         listingService.search(null, "  SPORTS  ", null, null, null,
                 null);
 
-        verify(listingRepository).searchActive(eq(""), eq("SPORTS"),
+        verify(listingRepository).searchActive(eq(""), eq(""), eq("SPORTS"),
                 eq(false), eq(BigDecimal.ZERO), eq(false),
                 eq(BigDecimal.ZERO), any(Pageable.class));
     }
@@ -275,7 +276,7 @@ class ListingServiceTest {
     void searchPassesInclusivePriceBounds() {
         BigDecimal minPrice = new BigDecimal("10.00");
         BigDecimal maxPrice = new BigDecimal("50.00");
-        given(listingRepository.searchActive(eq(""), eq(""), eq(true),
+        given(listingRepository.searchActive(eq(""), eq(""), eq(""), eq(true),
                 eq(minPrice), eq(true), eq(maxPrice),
                 any(Pageable.class)))
                 .willReturn(new PageImpl<>(List.of()));
@@ -283,9 +284,29 @@ class ListingServiceTest {
         listingService.search(null, null, minPrice, maxPrice, null,
                 null);
 
-        verify(listingRepository).searchActive(eq(""), eq(""), eq(true),
+        verify(listingRepository).searchActive(eq(""), eq(""), eq(""), eq(true),
                 eq(minPrice), eq(true), eq(maxPrice),
                 any(Pageable.class));
+    }
+
+    @Test
+    void searchEscapesLocationAndAppliesRequestedSort() {
+        given(listingRepository.searchActive(eq("kayak"), eq("calgary\\%"),
+                eq(""), eq(false), eq(BigDecimal.ZERO), eq(false),
+                eq(BigDecimal.ZERO), any(Pageable.class)))
+                .willReturn(new PageImpl<>(List.of()));
+
+        listingService.search("kayak", " calgary% ", null, null, null,
+                2, 10, "price-descending");
+
+        verify(listingRepository).searchActive(eq("kayak"),
+                eq("calgary\\%"), eq(""), eq(false), eq(BigDecimal.ZERO),
+                eq(false), eq(BigDecimal.ZERO), pageableCaptor.capture());
+        Pageable pageable = pageableCaptor.getValue();
+        assertThat(pageable.getPageNumber()).isEqualTo(2);
+        assertThat(pageable.getPageSize()).isEqualTo(10);
+        assertThat(pageable.getSort().getOrderFor("price").getDirection())
+                .isEqualTo(Sort.Direction.DESC);
     }
 
     /**
@@ -299,7 +320,7 @@ class ListingServiceTest {
                 null, null))
                 .isInstanceOf(InvalidSearchException.class);
 
-        verify(listingRepository, never()).searchActive(any(), any(),
+        verify(listingRepository, never()).searchActive(any(), any(), any(),
                 anyBoolean(), any(), anyBoolean(), any(), any());
     }
 
@@ -309,14 +330,14 @@ class ListingServiceTest {
      */
     @Test
     void searchUsesDefaultPageAndSize() {
-        given(listingRepository.searchActive(eq(""), eq(""), eq(false),
+        given(listingRepository.searchActive(eq(""), eq(""), eq(""), eq(false),
                 eq(BigDecimal.ZERO), eq(false), eq(BigDecimal.ZERO),
                 any(Pageable.class)))
                 .willReturn(new PageImpl<>(List.of()));
 
         listingService.search(null, null, null, null, null, null);
 
-        verify(listingRepository).searchActive(eq(""), eq(""), eq(false),
+        verify(listingRepository).searchActive(eq(""), eq(""), eq(""), eq(false),
                 eq(BigDecimal.ZERO), eq(false), eq(BigDecimal.ZERO),
                 pageableCaptor.capture());
         assertThat(pageableCaptor.getValue().getPageNumber()).isZero();
@@ -330,14 +351,14 @@ class ListingServiceTest {
      */
     @Test
     void searchCapsPageSizeAndClampsANegativePage() {
-        given(listingRepository.searchActive(eq(""), eq(""), eq(false),
+        given(listingRepository.searchActive(eq(""), eq(""), eq(""), eq(false),
                 eq(BigDecimal.ZERO), eq(false), eq(BigDecimal.ZERO),
                 any(Pageable.class)))
                 .willReturn(new PageImpl<>(List.of()));
 
         listingService.search(null, null, null, null, -1, 1000);
 
-        verify(listingRepository).searchActive(eq(""), eq(""), eq(false),
+        verify(listingRepository).searchActive(eq(""), eq(""), eq(""), eq(false),
                 eq(BigDecimal.ZERO), eq(false), eq(BigDecimal.ZERO),
                 pageableCaptor.capture());
         assertThat(pageableCaptor.getValue().getPageNumber()).isZero();

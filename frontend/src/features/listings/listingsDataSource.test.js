@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {signIn} from '../auth/authDataSource'
-import {getListing, getListings} from './listingsDataSource'
+import {getListing, getListings, searchListings} from './listingsDataSource'
 
 describe('getListings', () => {
     afterEach(() => {
@@ -157,6 +157,65 @@ describe('getListing', () => {
     afterEach(() => {
         localStorage.clear()
         vi.unstubAllGlobals()
+    })
+
+    describe('searchListings', () => {
+        afterEach(() => {
+            localStorage.clear()
+            vi.unstubAllGlobals()
+        })
+
+        it('sends filters and pagination to the API and maps returned listings', async () => {
+            const apiListing = {
+                id: 21,
+                title: 'Garden studio',
+                category: 'Workspace',
+                price: 38,
+                location: 'Calgary, AB',
+                description: 'Quiet work space',
+            }
+            const fetchMock = vi.fn().mockResolvedValue({
+                ok: true,
+                json: async () => ({
+                    items: [apiListing],
+                    page: 2,
+                    size: 10,
+                    totalElements: 21,
+                    totalPages: 3,
+                }),
+            })
+            vi.stubGlobal('fetch', fetchMock)
+
+            await expect(searchListings({
+                keyword: 'garden',
+                location: 'Calgary',
+                category: 'Workspace',
+                minPrice: '20',
+                maxPrice: '50',
+                sortBy: 'price-ascending',
+            }, 2, 10)).resolves.toMatchObject({
+                page: 2,
+                size: 10,
+                totalElements: 21,
+                totalPages: 3,
+                items: [{id: 21, icon: '🌿', color: 'sage'}],
+            })
+            expect(fetchMock).toHaveBeenCalledWith(
+                '/api/listings?page=2&size=10&keyword=garden&location=Calgary&category=Workspace&minPrice=20&maxPrice=50&sortBy=price-ascending',
+                {headers: undefined},
+            )
+        })
+
+        it('rejects a response without pagination metadata', async () => {
+            vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+                ok: true,
+                json: async () => ({items: []}),
+            }))
+
+            await expect(searchListings({})).rejects.toThrow(
+                'Listings response was not in the expected format.',
+            )
+        })
     })
 
     it('loads one listing by id and adds presentation defaults', async () => {

@@ -38,6 +38,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 
 @Validated
 @RestController
@@ -83,25 +84,30 @@ public class ListingController {
 
     /**
      * search - This function returns one page of active listings
-     * filtered by optional keyword, category, and price range.
+     * filtered by optional keyword, location, category, and price
+     * range, with a whitelisted sort order.
      * Visitors may browse without a login. Writes stay
      * supplier-only.
      *
      * Parameters:
-     * keyword - Title fragment, case-insensitive, or omitted
-     * category - Exact category, or omitted
+     * keyword - Search fragment, case-insensitive, or omitted
+     * location - Location fragment, case-insensitive, or omitted
+     * category - Category name, matched exactly without case sensitivity
+     *     or omitted
      * minPrice - Inclusive lower price matching ListingRequest
      *     rules, or omitted
      * maxPrice - Inclusive upper price matching ListingRequest
      *     rules, or omitted
      * page - Zero-based page number, or omitted for 0
      * size - Page size, or omitted for 20
+     * sortBy - featured, price-ascending, price-descending, or title
      *
      * Return - The page of public listing payloads
      */
     @GetMapping
     public ListingPageResponse search(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String location,
             @RequestParam(required = false) String category,
             @RequestParam(required = false)
             @DecimalMin(value = "0.00", inclusive = true)
@@ -112,10 +118,13 @@ public class ListingController {
             @Digits(integer = 8, fraction = 2)
             BigDecimal maxPrice,
             @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer size) {
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false)
+            @Pattern(regexp = "featured|price-ascending|price-descending|title")
+            String sortBy) {
         // To map the page the service already filtered and sliced
-        Page<Listing> result = listingService.search(keyword, category,
-                minPrice, maxPrice, page, size);
+        Page<Listing> result = listingService.search(keyword, location,
+                category, minPrice, maxPrice, page, size, sortBy);
 
         // To attach each listing's ADM-02 average rating
         List<Long> listingIds = result.getContent().stream()

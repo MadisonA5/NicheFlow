@@ -238,7 +238,7 @@ h2 {
   margin: 0 0 20px;
   padding: 16px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   border: 1px solid #eeeee7;
   border-radius: 14px;
@@ -256,6 +256,32 @@ h2 {
   color: #40443a;
   font-size: 12px;
   font-weight: 700;
+}
+
+.listing-pagination {
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  color: #606359;
+  font-size: 14px;
+}
+
+.listing-pagination button {
+  min-width: 90px;
+  padding: 9px 14px;
+  border: 1px solid #dfe4da;
+  border-radius: 999px;
+  color: #466b51;
+  background: #fffefa;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.listing-pagination button:disabled {
+  color: #92958d;
+  cursor: not-allowed;
 }
 
 .listing-controls input,

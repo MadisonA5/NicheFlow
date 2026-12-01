@@ -186,24 +186,52 @@ public class ListingService {
     public Page<Listing> search(String keyword, String category,
             BigDecimal minPrice, BigDecimal maxPrice, Integer page,
             Integer size) {
-        // To skip a filter when the client left it blank
-        String titleKeyword = normalizeKeyword(keyword);
+        return search(keyword, null, category, minPrice, maxPrice, page,
+                size, "featured");
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Listing> search(String keyword, String location,
+            String category, BigDecimal minPrice, BigDecimal maxPrice,
+            Integer page, Integer size, String sortBy) {
+        String normalizedKeyword = normalizeKeyword(keyword);
+        String normalizedLocation = normalizeKeyword(location);
         String exactCategory = normalizeCategory(category);
 
         // To reject a range that can never match
         rejectInvertedPriceRange(minPrice, maxPrice);
 
-        // To apply defaults and a stable id sort before paging
-        Pageable pageable = toPageable(page, size);
+        Pageable pageable = listingPageable(page, size, sortBy);
 
         // To bind typed, non-null values even when a filter is omitted
         return listingRepository.searchActive(
-                titleKeyword == null ? "" : titleKeyword,
+                normalizedKeyword == null ? "" : normalizedKeyword,
+                normalizedLocation == null ? "" : normalizedLocation,
                 exactCategory == null ? "" : exactCategory,
                 minPrice != null,
                 minPrice == null ? BigDecimal.ZERO : minPrice,
                 maxPrice != null,
                 maxPrice == null ? BigDecimal.ZERO : maxPrice, pageable);
+    }
+
+    private Pageable listingPageable(Integer page, Integer size,
+            String sortBy) {
+        Pageable defaults = toPageable(page, size);
+        Sort sort = switch (sortBy == null || sortBy.isBlank()
+                ? "featured" : sortBy) {
+            case "featured" -> Sort.by(Sort.Direction.ASC, "id");
+            case "price-ascending" -> Sort.by(Sort.Direction.ASC, "price")
+                    .and(Sort.by(Sort.Direction.ASC, "id"));
+            case "price-descending" -> Sort.by(Sort.Direction.DESC, "price")
+                    .and(Sort.by(Sort.Direction.ASC, "id"));
+            case "title" -> Sort.by(Sort.Direction.ASC, "title")
+                    .and(Sort.by(Sort.Direction.ASC, "id"));
+            default -> throw new InvalidSearchException(
+                    "sortBy must be featured, price-ascending, "
+                            + "price-descending, or title");
+        };
+        return PageRequest.of(defaults.getPageNumber(),
+                defaults.getPageSize(), sort);
     }
 
     /**
@@ -280,12 +308,12 @@ public class ListingService {
     }
 
     /**
-     * normalizeKeyword - This function trims the title fragment and
+     * normalizeKeyword - This function trims the search fragment and
      * escapes LIKE special characters. Blank input becomes null so
-     * the query does not apply a title filter.
+     * the query does not apply a keyword or location filter.
      *
      * Parameters:
-     * keyword - The raw query-string value
+     * keyword - The raw keyword or location query-string value
      *
      * Return - The escaped fragment, or null
      */
@@ -300,7 +328,7 @@ public class ListingService {
     /**
      * normalizeCategory - This function trims the category. Blank
      * input becomes null so the query does not apply a category
-     * filter. Case is left as typed because the match is exact.
+     * filter. The query compares category names without case sensitivity.
      *
      * Parameters:
      * category - The raw query-string value
