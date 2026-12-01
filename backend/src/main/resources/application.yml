@@ -17,6 +17,11 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 6MB
+
 nicheflow:
   mail:
     from: ${NICHEFLOW_MAIL_FROM:}

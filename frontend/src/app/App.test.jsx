@@ -788,6 +788,9 @@ describe('NicheFlow landing page', () => {
             active: true,
         }
         const fetchMock = vi.fn((url, options) => {
+            if (url === '/api/listings/14/photos') {
+                return Promise.resolve({ok: true, json: async () => []})
+            }
             if (url === '/api/listings/14/blackouts' && !options) {
                 return Promise.resolve({ok: true, json: async () => []})
             }

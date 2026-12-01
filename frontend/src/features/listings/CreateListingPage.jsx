@@ -2,6 +2,7 @@ import {useState} from 'react'
 import {Link} from 'react-router-dom'
 import {getSession} from '../auth/authDataSource'
 import {createListing} from './createListingDataSource'
+import ListingPhotoManager from './ListingPhotoManager'
 
 const initialForm = {
     title: '',
@@ -75,6 +76,10 @@ function CreateListingPage() {
                             <h2>Listing created</h2>
                             <p><strong>{createdListing.title}</strong> is now active.</p>
                             <p>Listing ID: {createdListing.id}</p>
+                            <ListingPhotoManager
+                                listingId={createdListing.id}
+                                listingTitle={createdListing.title}
+                            />
                             <Link className="booking-link" to="/">Back to explore</Link>
                         </div>
                     ) : (

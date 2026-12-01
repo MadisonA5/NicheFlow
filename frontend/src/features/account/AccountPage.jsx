@@ -13,6 +13,7 @@ import {
     deleteBlackout,
     listBlackouts,
 } from '../listings/blackoutsDataSource'
+import ListingPhotoManager from '../listings/ListingPhotoManager'
 import {createReview, listReviewsForBooking} from '../reviews/reviewsDataSource'
 
 const categories = ['Workspace', 'Outdoor', 'Events', 'Services', 'Other']
@@ -567,6 +568,12 @@ function AccountPage() {
                                                                     Keep active
                                                                 </button>
                                                             </div>
+                                                        )}
+                                                        {listing.active && (
+                                                            <ListingPhotoManager
+                                                                listingId={listing.id}
+                                                                listingTitle={listing.title}
+                                                            />
                                                         )}
                                                     </div>
                                                 </>

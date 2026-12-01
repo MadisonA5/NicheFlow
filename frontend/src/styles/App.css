@@ -324,6 +324,11 @@ h2 {
   place-items: center;
 }
 
+.listing-card-photo {
+  width: 100%;
+  object-fit: cover;
+}
+
 .listing-art > span:first-child {
   font-size: 62px;
   filter: drop-shadow(0 5px 8px rgb(30 35 26 / 12%));
@@ -436,6 +441,27 @@ h2 {
   position: relative;
   display: grid;
   place-items: center;
+}
+
+.listing-detail-photos {
+  min-height: 430px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(150px, 1fr);
+  gap: 4px;
+  overflow: hidden;
+}
+
+.listing-detail-photos img {
+  width: 100%;
+  height: 100%;
+  min-height: 150px;
+  object-fit: cover;
+}
+
+.listing-detail-photos img:first-child:nth-last-child(1) {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
 }
 
 .listing-detail-art > span:first-child {
@@ -1167,6 +1193,45 @@ h2 {
   background: #fbfcf8;
 }
 
+.listing-photo-manager {
+  width: 100%;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #dfe4da;
+  border-radius: 12px;
+  background: #fbfcf8;
+}
+
+.listing-photo-manager h4,
+.listing-photo-manager p {
+  margin: 0;
+}
+
+.listing-photo-manager-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+}
+
+.listing-photo-manager-item {
+  display: grid;
+  gap: 6px;
+}
+
+.listing-photo-manager-item img {
+  width: 100%;
+  height: 92px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.listing-photo-upload {
+  width: 100%;
+}
+
 .account-blackouts-panel form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1459,6 +1524,10 @@ h2 {
   }
 
   .listing-detail-art {
+    min-height: 250px;
+  }
+
+  .listing-detail-photos {
     min-height: 250px;
   }
 

@@ -30,7 +30,7 @@ Full feature breakdown, prioritized with MoSCoW and mapped to requirement IDs fo
 | AUTH-01 | Registration and login | **Implemented** | Customer and supplier self-registration, secure password hashing, JWT login, duplicate-email and credential tests. Admin accounts are not self-registered. |
 | AUTH-02 | Role-based access control | **Implemented** | Customer, supplier, and admin roles are enforced on protected endpoints; account and ownership tests cover authorization. |
 | AUTH-03 | Password reset | **Implemented** | Users request an email reset link and set a new password with a single-use token that expires after 30 minutes. Tokens are stored as SHA-256 hashes; requests do not reveal whether an account exists. SMTP settings are required to send reset email. |
-| LST-01 | Supplier listing management | **Partial** | Suppliers create, edit, and deactivate listings and view account activity. Listing fields and ownership are implemented; photos and private access instructions are not yet implemented. |
+| LST-01 | Supplier listing management | **Partial** | Suppliers create, edit, and deactivate listings, manage up to five JPEG/PNG photos per active listing (5 MB each), and view account activity. Photo ownership and image validation are enforced; private access instructions are not yet implemented. |
 | BO-01 | Supplier blackout dates | **Implemented** | Suppliers mark UTC windows on their own listings as unavailable, separate from the booking lifecycle. A blackout is rejected if it overlaps an existing booking or another blackout (enforced with a database exclusion constraint and covered by concurrency tests), and it is folded into the public availability view alongside reserved booking windows. |
 | LST-02 | Browse and basic search | **Partial** | The backend provides keyword, category, and price search with pagination. The frontend provides additional client-side location filtering, category/price controls, and sorting. |
 | BK-01 | Booking with availability check | **Implemented** | Customers book open time ranges and overlapping requests are blocked by application checks, a database constraint, and concurrency tests. |
@@ -81,6 +81,7 @@ New requirements should receive a stable ID under the appropriate module, follow
 | Authentication | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/password-reset/request`, `POST /api/auth/password-reset/confirm` |
 | Account | `GET /api/account` |
 | Listings | `GET /api/listings`, `GET /api/listings/{id}`, `POST /api/listings`, `PUT /api/listings/{id}`, `POST /api/listings/{id}/deactivate` |
+| Listing photos | `GET /api/listings/{id}/photos`, `GET /api/listings/{id}/photos/{photoId}`, `POST /api/listings/{id}/photos` (supplier multipart upload), `DELETE /api/listings/{id}/photos/{photoId}` (supplier) |
 | Listing blackouts | `GET /api/listings/{id}/blackouts`, `POST /api/listings/{id}/blackouts`, `DELETE /api/listings/{id}/blackouts/{blackoutId}` |
 | Bookings | `GET /api/bookings/availability/{listingId}`, `POST /api/bookings`, `PUT /api/bookings/{id}/accept`, `PUT /api/bookings/{id}/confirm`, `PUT /api/bookings/{id}/complete`, `PUT /api/bookings/{id}/cancel` |
 | Reviews | `GET /api/bookings/{id}/reviews`, `POST /api/bookings/{id}/reviews`, `GET /api/listings/{id}/reviews` |
@@ -193,7 +194,7 @@ cd backend
 
 Flyway SQL migrations are in `backend/src/main/resources/db/migration/`.
 Migration versions must be unique and sequential; the current schema migrations
-are V1–V10, so add new migrations with the next unused version. Do not change
+are V1–V11, so add new migrations with the next unused version. Do not change
 migrations that have already been applied to a shared database.
 
 ## Running the Frontend

@@ -134,6 +134,14 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/listings").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/listings/*").permitAll()
                 .requestMatchers(HttpMethod.GET,
+                        "/api/listings/*/photos/**").permitAll()
+                .requestMatchers(HttpMethod.POST,
+                        "/api/listings/*/photos")
+                        .hasRole("SUPPLIER")
+                .requestMatchers(HttpMethod.DELETE,
+                        "/api/listings/*/photos/*")
+                        .hasRole("SUPPLIER")
+                .requestMatchers(HttpMethod.GET,
                         "/api/bookings/availability/*").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/account")
                         .authenticated()

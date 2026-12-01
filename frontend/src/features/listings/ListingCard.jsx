@@ -1,12 +1,38 @@
+import {useEffect, useState} from 'react'
 import {Link} from 'react-router-dom'
+import {listListingPhotos} from './listingPhotosDataSource'
 
 function ListingCard({listing}) {
+    const [photoUrl, setPhotoUrl] = useState('')
+
+    useEffect(() => {
+        let isCurrent = true
+        listListingPhotos(listing.id)
+            .then((photos) => {
+                if (isCurrent && photos.length > 0) setPhotoUrl(photos[0].url)
+            })
+            .catch(() => {
+                if (isCurrent) setPhotoUrl('')
+            })
+        return () => {
+            isCurrent = false
+        }
+    }, [listing.id])
+
     return (
         <article className="listing-card">
-            <div className={`listing-art ${listing.color}`} aria-hidden="true">
-                <span>{listing.icon}</span>
-                <span className="art-sparkle">✳</span>
-            </div>
+            {photoUrl ? (
+                <img
+                    className="listing-art listing-card-photo"
+                    src={photoUrl}
+                    alt={listing.title}
+                />
+            ) : (
+                <div className={`listing-art ${listing.color}`} aria-hidden="true">
+                    <span>{listing.icon}</span>
+                    <span className="art-sparkle">✳</span>
+                </div>
+            )}
             <div className="listing-details">
                 <p className="listing-category">{listing.category}</p>
                 <h3>

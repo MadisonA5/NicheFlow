@@ -17,6 +17,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
@@ -101,6 +102,20 @@ public class GlobalExceptionHandler {
             ListingAccessDeniedException exception) {
         return problem(HttpStatus.FORBIDDEN, "Listing access denied",
                 exception.getMessage());
+    }
+
+    @ExceptionHandler(InvalidListingPhotoException.class)
+    public ProblemDetail handleInvalidListingPhoto(
+            InvalidListingPhotoException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "Invalid listing photo",
+                exception.getMessage());
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ProblemDetail handleMaxUploadSizeExceeded(
+            MaxUploadSizeExceededException exception) {
+        return problem(HttpStatus.PAYLOAD_TOO_LARGE, "Photo too large",
+                "Each photo must be 5 MB or smaller.");
     }
 
     /**
