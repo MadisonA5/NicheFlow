@@ -99,6 +99,29 @@ public class BookingService {
         this.listingBlackoutRepository = listingBlackoutRepository;
     }
 
+    @Transactional(readOnly = true)
+    public String getAccessInstructions(AuthenticatedUser caller,
+            Long bookingId) {
+        if (caller.role() != Role.CUSTOMER) {
+            throw new BookingAccessDeniedException(
+                    "Only the booking customer can view access instructions");
+        }
+
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new BookingNotFoundException(bookingId));
+        if (!caller.id().equals(booking.getCustomer().getId())) {
+            throw new BookingAccessDeniedException(
+                    "You are not allowed to view these access instructions");
+        }
+        if (booking.getStatus() != BookingStatus.CONFIRMED
+                && booking.getStatus() != BookingStatus.COMPLETED) {
+            throw new InvalidBookingException(
+                    "Access instructions are available after the booking is confirmed");
+        }
+
+        return booking.getListing().getAccessInstructions();
+    }
+
     /**
      * create - This function inserts a PENDING booking for the JWT
      * caller. The database exclusion constraint is what keeps two

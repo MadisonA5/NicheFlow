@@ -76,7 +76,7 @@ public class ListingController {
         // To persist the listing owned by this JWT subject
         Listing listing = listingService.create(caller, request.title(),
                 request.category(), request.price(), request.location(),
-                request.description());
+                request.description(), request.accessInstructions());
 
         return ListingResponse.from(listing);
     }
@@ -161,7 +161,8 @@ public class ListingController {
         // To overwrite fields only after the service checks ownership
         Listing listing = listingService.update(caller, listingId,
                 request.title(), request.category(), request.price(),
-                request.location(), request.description());
+                request.location(), request.description(),
+                request.accessInstructions());
 
         return withRating(listing);
     }

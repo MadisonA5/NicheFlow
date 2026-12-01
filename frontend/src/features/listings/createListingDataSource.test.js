@@ -32,6 +32,7 @@ describe('create listing data source', () => {
             price: '38.00',
             location: listing.location,
             description: listing.description,
+            accessInstructions: 'Use the side entrance.',
         })).resolves.toEqual(listing)
         expect(fetchMock).toHaveBeenCalledWith('/api/listings', {
             method: 'POST',
@@ -45,6 +46,7 @@ describe('create listing data source', () => {
                 price: 38,
                 location: listing.location,
                 description: listing.description,
+                accessInstructions: 'Use the side entrance.',
             }),
         })
     })

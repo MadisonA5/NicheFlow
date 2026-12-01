@@ -10,6 +10,7 @@ const initialForm = {
     price: '',
     location: '',
     description: '',
+    accessInstructions: '',
 }
 
 function CreateListingPage() {
@@ -148,6 +149,20 @@ function CreateListingPage() {
                                     rows={5}
                                     required
                                 />
+                            </label>
+                            <label className="auth-field">
+                                <span>Access instructions for booked customers (optional)</span>
+                                <textarea
+                                    name="accessInstructions"
+                                    value={form.accessInstructions}
+                                    onChange={handleChange}
+                                    maxLength={1000}
+                                    rows={4}
+                                    aria-describedby="access-instructions-help"
+                                />
+                                <small id="access-instructions-help">
+                                    Only the customer on a confirmed or completed booking can view these.
+                                </small>
                             </label>
                             <button
                                 className="auth-submit-button"

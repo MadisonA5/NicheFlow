@@ -1,5 +1,9 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
-import {createBooking, getUnavailablePeriods} from './bookingsDataSource'
+import {
+    createBooking,
+    getBookingAccessInstructions,
+    getUnavailablePeriods,
+} from './bookingsDataSource'
 
 describe('booking data source', () => {
     afterEach(() => {
@@ -86,6 +90,25 @@ describe('booking data source', () => {
             checkIn: '2026-11-01',
             checkOut: '2026-11-03',
         })).rejects.toThrow('The requested dates are already booked')
+    })
+
+    it('loads access instructions using the signed-in customer token', async () => {
+        localStorage.setItem('nicheflow.session', JSON.stringify({
+            token: 'customer-token',
+            user: {id: 9, role: 'CUSTOMER'},
+        }))
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({accessInstructions: 'Use the side entrance.'}),
+        })
+        vi.stubGlobal('fetch', fetchMock)
+
+        await expect(getBookingAccessInstructions(15))
+            .resolves.toBe('Use the side entrance.')
+        expect(fetchMock).toHaveBeenCalledWith(
+            '/api/bookings/15/access-instructions',
+            {headers: {Authorization: 'Bearer customer-token'}},
+        )
     })
 
     it('rejects a booking request without a signed-in session', async () => {

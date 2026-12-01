@@ -14,7 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.nicheflow.dto.AccountBookingResponse;
 import com.nicheflow.dto.AccountResponse;
-import com.nicheflow.dto.ListingResponse;
+import com.nicheflow.dto.ListingOwnerResponse;
 import com.nicheflow.model.Booking;
 import com.nicheflow.model.Listing;
 import com.nicheflow.model.Role;
@@ -65,8 +65,8 @@ public class AccountController {
                     .toList();
             Map<Long, ListingRatingSummary> listingRatings =
                     listingService.ratingSummaries(listingIds);
-            List<ListingResponse> listings = supplierListings.stream()
-                    .map(listing -> ListingResponse.from(listing,
+            List<ListingOwnerResponse> listings = supplierListings.stream()
+                    .map(listing -> ListingOwnerResponse.from(listing,
                             listingRatings))
                     .toList();
 

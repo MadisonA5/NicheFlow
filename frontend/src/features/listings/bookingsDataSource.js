@@ -57,3 +57,25 @@ export async function createBooking({listingId, checkIn, checkOut}) {
 
     return payload
 }
+
+export async function getBookingAccessInstructions(bookingId) {
+    const session = getSession()
+    if (!session?.token || session.user.role !== 'CUSTOMER') {
+        throw new Error('Sign in with the customer account on this booking to view access instructions.')
+    }
+
+    const response = await fetch(
+        `/api/bookings/${bookingId}/access-instructions`,
+        {headers: {Authorization: `Bearer ${session.token}`}},
+    )
+    const payload = await response.json().catch(() => null)
+    if (!response.ok) {
+        throw new Error(payload?.detail ?? `Access instructions request failed (${response.status}).`)
+    }
+    if (!payload || (payload.accessInstructions !== null
+        && typeof payload.accessInstructions !== 'string')) {
+        throw new Error('The access instructions response was not in the expected format.')
+    }
+
+    return payload.accessInstructions ?? ''
+}

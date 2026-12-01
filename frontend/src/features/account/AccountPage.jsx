@@ -15,6 +15,7 @@ import {
 } from '../listings/blackoutsDataSource'
 import ListingPhotoManager from '../listings/ListingPhotoManager'
 import {createReview, listReviewsForBooking} from '../reviews/reviewsDataSource'
+import {getBookingAccessInstructions} from '../listings/bookingsDataSource'
 
 const categories = ['Workspace', 'Outdoor', 'Events', 'Services', 'Other']
 
@@ -117,6 +118,13 @@ function AccountPage() {
     const [reviewFormByBookingId, setReviewFormByBookingId] = useState({})
     const [reviewError, setReviewError] = useState('')
     const [workingReviewBookingId, setWorkingReviewBookingId] = useState(null)
+    const [expandedAccessInstructionsBookingId, setExpandedAccessInstructionsBookingId] =
+        useState(null)
+    const [accessInstructionsByBookingId, setAccessInstructionsByBookingId] =
+        useState({})
+    const [accessInstructionsError, setAccessInstructionsError] = useState('')
+    const [loadingAccessInstructionsBookingId, setLoadingAccessInstructionsBookingId] =
+        useState(null)
 
     useEffect(() => {
         let isCurrent = true
@@ -147,6 +155,7 @@ function AccountPage() {
             price: String(listing.price),
             location: listing.location,
             description: listing.description,
+            accessInstructions: listing.accessInstructions ?? '',
         })
         setConfirmDeactivateId(null)
         setActionError('')
@@ -163,10 +172,14 @@ function AccountPage() {
         setActionError('')
         try {
             const updated = await updateListing(listingId, editForm)
+            const managedListing = {
+                ...updated,
+                accessInstructions: editForm.accessInstructions,
+            }
             setAccount((current) => ({
                 ...current,
                 listings: current.listings.map((listing) =>
-                    listing.id === listingId ? updated : listing),
+                    listing.id === listingId ? managedListing : listing),
             }))
             setEditingListingId(null)
             setEditForm(null)
@@ -321,6 +334,34 @@ function AccountPage() {
         } finally {
             setWorkingReviewBookingId(null)
         }
+
+    }
+
+    async function toggleAccessInstructions(bookingId) {
+        if (expandedAccessInstructionsBookingId === bookingId) {
+            setExpandedAccessInstructionsBookingId(null)
+            return
+        }
+
+        setExpandedAccessInstructionsBookingId(bookingId)
+        setAccessInstructionsError('')
+        if (Object.prototype.hasOwnProperty.call(
+            accessInstructionsByBookingId, bookingId)) {
+            return
+        }
+
+        setLoadingAccessInstructionsBookingId(bookingId)
+        try {
+            const instructions = await getBookingAccessInstructions(bookingId)
+            setAccessInstructionsByBookingId((current) => ({
+                ...current,
+                [bookingId]: instructions,
+            }))
+        } catch (error) {
+            setAccessInstructionsError(error.message)
+        } finally {
+            setLoadingAccessInstructionsBookingId(null)
+        }
     }
 
     if (!session) {
@@ -416,6 +457,17 @@ function AccountPage() {
                                                             value={editForm.description}
                                                             maxLength={2000} rows={4} required
                                                             onChange={handleEditChange}/>
+                                                    </label>
+                                                    <label className="auth-field">
+                                                        <span>Access instructions for booked customers (optional)</span>
+                                                        <textarea name="accessInstructions"
+                                                            value={editForm.accessInstructions}
+                                                            maxLength={1000} rows={4}
+                                                            aria-label="Access instructions for booked customers (optional)"
+                                                            onChange={handleEditChange}/>
+                                                        <small>
+                                                            Only the customer on a confirmed or completed booking can view these.
+                                                        </small>
                                                     </label>
                                                     <div className="account-listing-actions">
                                                         <button className="booking-link" type="submit"
@@ -656,6 +708,18 @@ function AccountPage() {
                                                             : 'Mark complete'}
                                                     </button>
                                                 )}
+                                            {session.user.role === 'CUSTOMER' &&
+                                                ['CONFIRMED', 'COMPLETED'].includes(booking.status) && (
+                                                <button
+                                                    className="account-action-button booking-status-action"
+                                                    type="button"
+                                                    onClick={() =>
+                                                        toggleAccessInstructions(booking.id)}>
+                                                    {expandedAccessInstructionsBookingId === booking.id
+                                                        ? 'Hide access instructions'
+                                                        : 'View access instructions'}
+                                                </button>
+                                            )}
                                             {booking.status === 'COMPLETED' && (
                                                 <button
                                                     className="account-action-button booking-status-action"
@@ -665,6 +729,21 @@ function AccountPage() {
                                                         ? 'See reviews'
                                                         : 'Review'}
                                                 </button>
+                                            )}
+                                            {session.user.role === 'CUSTOMER' &&
+                                            expandedAccessInstructionsBookingId === booking.id && (
+                                            <div className="account-access-instructions">
+                                                <h4>Access instructions</h4>
+                                                {loadingAccessInstructionsBookingId === booking.id ? (
+                                                    <p role="status">Loading instructions…</p>
+                                                ) : accessInstructionsError ? (
+                                                    <p role="alert">{accessInstructionsError}</p>
+                                                ) : accessInstructionsByBookingId[booking.id] ? (
+                                                    <p>{accessInstructionsByBookingId[booking.id]}</p>
+                                                ) : (
+                                                    <p>The supplier has not added access instructions yet.</p>
+                                                )}
+                                            </div>
                                             )}
                                         </div>
                                         {booking.status === 'COMPLETED' &&

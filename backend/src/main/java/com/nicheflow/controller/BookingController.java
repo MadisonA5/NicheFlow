@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.nicheflow.dto.BookingRequest;
 import com.nicheflow.dto.BookingResponse;
 import com.nicheflow.dto.BookingAvailabilityResponse;
+import com.nicheflow.dto.AccessInstructionsResponse;
 import com.nicheflow.model.Booking;
 import com.nicheflow.security.AuthenticatedUser;
 import com.nicheflow.service.BookingService;
@@ -65,6 +66,14 @@ public class BookingController {
     public List<BookingAvailabilityResponse> getUnavailablePeriods(
             @PathVariable @Min(1) Long listingId) {
         return bookingService.getUnavailablePeriods(listingId);
+    }
+
+    @GetMapping("/{bookingId}/access-instructions")
+    public AccessInstructionsResponse getAccessInstructions(
+            @AuthenticationPrincipal AuthenticatedUser caller,
+            @PathVariable @Min(1) Long bookingId) {
+        return new AccessInstructionsResponse(
+                bookingService.getAccessInstructions(caller, bookingId));
     }
 
     /**

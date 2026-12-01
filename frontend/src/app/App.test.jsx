@@ -363,6 +363,7 @@ describe('NicheFlow landing page', () => {
                 price: 38,
                 location: 'Calgary, AB',
                 description: 'A quiet place to work.',
+                accessInstructions: '',
             }),
         })
     })
@@ -405,6 +406,50 @@ describe('NicheFlow landing page', () => {
         expect(fetchMock).toHaveBeenCalledWith('/api/account', {
             headers: {Authorization: 'Bearer customer.jwt.token'},
         })
+    })
+
+    it('shows private access instructions only after opening a confirmed booking', async () => {
+        localStorage.setItem('nicheflow.session', JSON.stringify({
+            token: 'customer.jwt.token',
+            user: {id: 9, email: 'neighbor@example.com', role: 'CUSTOMER'},
+        }))
+        const booking = {
+            id: 31,
+            listingId: 3,
+            listingTitle: 'Garden workspace',
+            location: 'Calgary, AB',
+            price: 38,
+            customerId: 9,
+            status: 'CONFIRMED',
+            startTime: '2026-11-01T15:00:00Z',
+            endTime: '2026-11-02T15:00:00Z',
+        }
+        const fetchMock = vi.fn((url) => Promise.resolve({
+            ok: true,
+            json: async () => {
+                if (url === '/api/account') {
+                    return {listings: [], bookings: [booking]}
+                }
+                if (url === '/api/bookings/31/access-instructions') {
+                    return {accessInstructions: 'Use the side entrance.'}
+                }
+                return {items: []}
+            },
+        }))
+        vi.stubGlobal('fetch', fetchMock)
+        render(<App/>)
+
+        fireEvent.click(await screen.findByRole('link', {name: 'My account'}))
+        fireEvent.click(await screen.findByRole('button', {
+            name: 'View access instructions',
+        }))
+
+        expect(await screen.findByText('Use the side entrance.'))
+            .toBeInTheDocument()
+        expect(fetchMock).toHaveBeenCalledWith(
+            '/api/bookings/31/access-instructions',
+            {headers: {Authorization: 'Bearer customer.jwt.token'}},
+        )
     })
 
     it('shows a supplier their listings and bookings sections', async () => {
@@ -598,9 +643,15 @@ describe('NicheFlow landing page', () => {
             price: 38,
             location: 'Calgary, AB',
             description: 'A quiet place to work.',
+            accessInstructions: 'Use the west entrance.',
             active: true,
         }
-        const updated = {...listing, title: 'Bright garden workspace', price: 42}
+        const updated = {
+            ...listing,
+            title: 'Bright garden workspace',
+            price: 42,
+            accessInstructions: 'Use the side entrance.',
+        }
         const fetchMock = vi.fn((url, options) => {
             if (url === '/api/listings/14' && options?.method === 'PUT') {
                 return Promise.resolve({ok: true, json: async () => updated})
@@ -624,6 +675,9 @@ describe('NicheFlow landing page', () => {
         fireEvent.change(within(form).getByRole('spinbutton', {name: 'Price per day ($)'}), {
             target: {value: String(updated.price)},
         })
+        fireEvent.change(within(form).getByRole('textbox', {
+            name: 'Access instructions for booked customers (optional)',
+        }), {target: {value: updated.accessInstructions}})
         fireEvent.click(within(form).getByRole('button', {name: 'Save changes'}))
 
         expect(await screen.findByRole('heading', {name: updated.title}))
@@ -642,6 +696,7 @@ describe('NicheFlow landing page', () => {
                 price: updated.price,
                 location: listing.location,
                 description: listing.description,
+                accessInstructions: updated.accessInstructions,
             }),
         })
     })

@@ -173,6 +173,9 @@ public class SecurityConfig {
                 // BK-01 create. Overlap rejection is in BookingService.
                 .requestMatchers(HttpMethod.POST, "/api/bookings")
                         .hasRole("CUSTOMER")
+                .requestMatchers(HttpMethod.GET,
+                        "/api/bookings/*/access-instructions")
+                        .hasRole("CUSTOMER")
                 // BK-03 confirm. The customer role passes the filter.
                 // Ownership is checked again in BookingService.
                 .requestMatchers(HttpMethod.PUT, "/api/bookings/*/confirm")
