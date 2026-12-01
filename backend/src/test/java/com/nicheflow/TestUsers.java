@@ -12,7 +12,12 @@ public final class TestUsers {
     }
 
     public static User withId(long id, String email, String passwordHash, Role role) {
-        User user = new User(email, passwordHash, role);
+        return withId(id, "Test User", email, passwordHash, role);
+    }
+
+    public static User withId(long id, String name, String email,
+            String passwordHash, Role role) {
+        User user = new User(name, email, passwordHash, role);
         ReflectionTestUtils.setField(user, "id", id);
         return user;
     }

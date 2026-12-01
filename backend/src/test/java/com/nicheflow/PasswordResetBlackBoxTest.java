@@ -53,7 +53,7 @@ class PasswordResetBlackBoxTest {
     @Test
     void emailLinkChangesPasswordAndCannotBeUsedTwice() throws Exception {
         String email = "reset-" + UUID.randomUUID() + "@example.com";
-        userRepository.saveAndFlush(new User(email,
+        userRepository.saveAndFlush(new User("Reset User", email,
                 passwordEncoder.encode(ORIGINAL_PASSWORD), Role.CUSTOMER));
 
         mockMvc.perform(post("/api/auth/password-reset/request")

@@ -25,6 +25,9 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(nullable = false, length = 120)
+    private String name;
+
     @Column(nullable = false, unique = true, length = 255)
     private String email;
 
@@ -48,12 +51,14 @@ public class User {
      * registration path already validated and hashed.
      *
      * Parameters:
+     * name - The user's display name
      * email - The unique, already-normalized email address
      * passwordHash - The BCrypt hash, never the raw password
      * role - The marketplace role stored on this account
      */
-    public User(String email, String passwordHash, Role role) {
+    public User(String name, String email, String passwordHash, Role role) {
         // To store only values the registration path already prepared
+        this.name = name;
         this.email = email;
         this.passwordHash = passwordHash;
         this.role = role;
@@ -77,6 +82,10 @@ public class User {
     public String getEmail() {
         // To return the unique login address stored on this account
         return email;
+    }
+
+    public String getName() {
+        return name;
     }
 
     /**

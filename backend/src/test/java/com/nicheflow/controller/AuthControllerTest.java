@@ -49,16 +49,19 @@ class AuthControllerTest {
 
     @Test
     void registrationReturns201AndNeverEchoesThePasswordHash() throws Exception {
-        given(authService.register("ada@example.com", "correct-horse", Role.CUSTOMER))
-                .willReturn(TestUsers.withId(1L, "ada@example.com", "$2a$10$hashed", Role.CUSTOMER));
+        given(authService.register("Ada Lovelace", "ada@example.com",
+                "correct-horse", Role.CUSTOMER))
+                .willReturn(TestUsers.withId(1L, "Ada Lovelace",
+                        "ada@example.com", "$2a$10$hashed", Role.CUSTOMER));
 
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"email":"ada@example.com","password":"correct-horse","role":"CUSTOMER"}
+                        {"name":"Ada Lovelace","email":"ada@example.com","password":"correct-horse","role":"CUSTOMER"}
                         """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.name").value("Ada Lovelace"))
                 .andExpect(jsonPath("$.email").value("ada@example.com"))
                 .andExpect(jsonPath("$.role").value("CUSTOMER"))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
@@ -66,13 +69,13 @@ class AuthControllerTest {
 
     @Test
     void registrationWithATakenEmailReturns409() throws Exception {
-        given(authService.register(any(), any(), any()))
+        given(authService.register(any(), any(), any(), any()))
                 .willThrow(new DuplicateEmailException("ada@example.com"));
 
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"email":"ada@example.com","password":"correct-horse","role":"CUSTOMER"}
+                        {"name":"Ada Lovelace","email":"ada@example.com","password":"correct-horse","role":"CUSTOMER"}
                         """))
                 .andExpect(status().isConflict());
     }
@@ -82,7 +85,7 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"email":"ada@example.com","password":"short","role":"CUSTOMER"}
+                        {"name":"Ada Lovelace","email":"ada@example.com","password":"short","role":"CUSTOMER"}
                         """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.password").exists());
@@ -93,21 +96,32 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"email":"not-an-email","password":"correct-horse","role":"CUSTOMER"}
+                        {"name":"Ada Lovelace","email":"not-an-email","password":"correct-horse","role":"CUSTOMER"}
                         """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.email").exists());
     }
 
     @Test
+    void registrationRequiresAName() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email":"ada@example.com","password":"correct-horse","role":"CUSTOMER"}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.name").exists());
+    }
+
+    @Test
     void registrationAsAdminReturns400() throws Exception {
-        given(authService.register(any(), any(), any()))
+        given(authService.register(any(), any(), any(), any()))
                 .willThrow(new RoleNotSelfAssignableException(Role.ADMIN));
 
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"email":"ada@example.com","password":"correct-horse","role":"ADMIN"}
+                        {"name":"Ada Lovelace","email":"ada@example.com","password":"correct-horse","role":"ADMIN"}
                         """))
                 .andExpect(status().isBadRequest());
     }
@@ -221,11 +235,13 @@ class AuthControllerTest {
     @Test
     void protectedEndpointResolvesTheCallerFromAValidToken() throws Exception {
         given(jwtService.parse("good-token"))
-                .willReturn(new AuthenticatedUser(1L, "ada@example.com", Role.SUPPLIER));
+                .willReturn(new AuthenticatedUser(1L, "ada@example.com",
+                        Role.SUPPLIER, "Ada Lovelace"));
 
         mockMvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer good-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.name").value("Ada Lovelace"))
                 .andExpect(jsonPath("$.email").value("ada@example.com"))
                 .andExpect(jsonPath("$.role").value("SUPPLIER"));
     }

@@ -11,7 +11,7 @@ package com.nicheflow.dto;
 import com.nicheflow.model.Role;
 import com.nicheflow.model.User;
 
-public record UserResponse(Long id, String email, Role role) {
+public record UserResponse(Long id, String name, String email, Role role) {
 
     /**
      * from - This function copies the safe fields off a persisted user
@@ -20,10 +20,10 @@ public record UserResponse(Long id, String email, Role role) {
      * Parameters:
      * user - The stored account to project
      *
-     * Return - The public id, email, and role
+     * Return - The public id, name, email, and role
      */
     public static UserResponse from(User user) {
-        return new UserResponse(user.getId(), user.getEmail(),
+        return new UserResponse(user.getId(), user.getName(), user.getEmail(),
                 user.getRole());
     }
 }

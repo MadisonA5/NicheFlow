@@ -61,7 +61,7 @@ public class AuthController {
      * sign-up body and returns only the public user fields.
      *
      * Parameters:
-     * request - The email, password, and requested role
+     * request - The name, email, password, and requested role
      *
      * Return - The persisted user without a password hash
      */
@@ -69,7 +69,7 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse register(@Valid @RequestBody RegisterRequest request) {
         // To persist the new account after hashing and uniqueness checks
-        User user = authService.register(request.email(), request.password(),
+        User user = authService.register(request.name(), request.email(), request.password(),
                 request.role());
 
         return UserResponse.from(user);
@@ -100,11 +100,12 @@ public class AuthController {
      * Parameters:
      * caller - The identity parsed out of a valid JWT
      *
-     * Return - The public id, email, and role
+     * Return - The public id, name, email, and role
      */
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal AuthenticatedUser caller) {
-        return new UserResponse(caller.id(), caller.email(), caller.role());
+        return new UserResponse(caller.id(), caller.name(), caller.email(),
+                caller.role());
     }
 
     @PostMapping("/password-reset/request")

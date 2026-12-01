@@ -66,9 +66,11 @@ class ListingPhotoBlackBoxTest {
     void setUp() throws Exception {
         String suffix = UUID.randomUUID().toString();
         supplier = userRepository.saveAndFlush(new User(
+                "Photo Owner",
                 "photo-owner-" + suffix + "@example.com",
                 passwordEncoder.encode(PASSWORD), Role.SUPPLIER));
         otherSupplier = userRepository.saveAndFlush(new User(
+                "Photo Other",
                 "photo-other-" + suffix + "@example.com",
                 passwordEncoder.encode(OTHER_PASSWORD), Role.SUPPLIER));
         listing = listingRepository.saveAndFlush(new Listing(

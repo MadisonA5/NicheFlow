@@ -137,7 +137,7 @@ class AdminBlackBoxTest {
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"email":"%s","password":"%s","role":"ADMIN"}
+                        {"name":"Demo User","email":"%s","password":"%s","role":"ADMIN"}
                         """.formatted(email, PASSWORD)))
                 .andExpect(status().is4xxClientError());
 
@@ -274,7 +274,7 @@ class AdminBlackBoxTest {
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"email":"%s","password":"%s","role":"%s"}
+                        {"name":"Demo User","email":"%s","password":"%s","role":"%s"}
                         """.formatted(email, PASSWORD, role)))
                 .andExpect(status().isCreated());
     }
@@ -301,7 +301,7 @@ class AdminBlackBoxTest {
 
     /** Saves an ADMIN straight into the database, then logs in normally. */
     private String adminTokenFor(String email) throws Exception {
-        userRepository.save(new User(email,
+        userRepository.save(new User("Admin User", email,
                 passwordEncoder.encode(PASSWORD), Role.ADMIN));
         return loginWith(email);
     }

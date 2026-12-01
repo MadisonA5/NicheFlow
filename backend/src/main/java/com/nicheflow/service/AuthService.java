@@ -54,6 +54,7 @@ public class AuthService {
      * password. It rejects admin self-assignment and duplicate emails.
      *
      * Parameters:
+     * name - The display name the user signed up with
      * email - The address the user signed up with
      * rawPassword - The plaintext password to hash and store
      * role - The marketplace role to assign
@@ -61,7 +62,8 @@ public class AuthService {
      * Return - The persisted user with its generated id
      */
     @Transactional
-    public User register(String email, String rawPassword, Role role) {
+    public User register(String name, String email, String rawPassword,
+            Role role) {
         // To block clients from creating their own admin accounts
         rejectAdminSelfAssignment(role);
 
@@ -72,7 +74,7 @@ public class AuthService {
         rejectDuplicateEmail(normalizedEmail);
 
         // To store a BCrypt hash instead of the raw password
-        User user = new User(normalizedEmail,
+        User user = new User(name.trim(), normalizedEmail,
                 passwordEncoder.encode(rawPassword), role);
 
         return persistNewUser(user, normalizedEmail);

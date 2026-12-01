@@ -53,19 +53,22 @@ describe('authentication data source', () => {
     })
 
     it('registers a customer account', async () => {
-        const user = {id: 3, email: 'new@example.com', role: 'CUSTOMER'}
+        const user = {
+            id: 3, name: 'New User', email: 'new@example.com', role: 'CUSTOMER',
+        }
         const fetchMock = vi.fn().mockResolvedValue({
             ok: true,
             json: async () => user,
         })
         vi.stubGlobal('fetch', fetchMock)
 
-        await expect(signUp('new@example.com', 'correct-horse'))
+        await expect(signUp('New User', 'new@example.com', 'correct-horse'))
             .resolves.toEqual(user)
         expect(fetchMock).toHaveBeenCalledWith('/api/auth/register', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
+                name: 'New User',
                 email: 'new@example.com',
                 password: 'correct-horse',
                 role: 'CUSTOMER',
@@ -75,19 +78,25 @@ describe('authentication data source', () => {
     })
 
     it('registers supplier accounts when selected', async () => {
-        const user = {id: 4, email: 'supplier@example.com', role: 'SUPPLIER'}
+        const user = {
+            id: 4, name: 'Supplier User', email: 'supplier@example.com',
+            role: 'SUPPLIER',
+        }
         const fetchMock = vi.fn().mockResolvedValue({
             ok: true,
             json: async () => user,
         })
         vi.stubGlobal('fetch', fetchMock)
 
-        await expect(signUp('supplier@example.com', 'correct-horse', 'SUPPLIER'))
+        await expect(signUp(
+            'Supplier User', 'supplier@example.com', 'correct-horse', 'SUPPLIER',
+        ))
             .resolves.toEqual(user)
         expect(fetchMock).toHaveBeenCalledWith('/api/auth/register', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
+                name: 'Supplier User',
                 email: 'supplier@example.com',
                 password: 'correct-horse',
                 role: 'SUPPLIER',
@@ -141,7 +150,9 @@ describe('authentication data source', () => {
         const fetchMock = vi.fn()
         vi.stubGlobal('fetch', fetchMock)
 
-        await expect(signUp('admin@example.com', 'correct-horse', 'ADMIN'))
+        await expect(signUp(
+            'Admin User', 'admin@example.com', 'correct-horse', 'ADMIN',
+        ))
             .rejects.toThrow('Choose a customer or supplier account.')
         expect(fetchMock).not.toHaveBeenCalled()
     })

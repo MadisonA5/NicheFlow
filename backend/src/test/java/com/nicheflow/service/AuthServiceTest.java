@@ -51,7 +51,8 @@ class AuthServiceTest {
         given(passwordEncoder.encode(RAW_PASSWORD)).willReturn(HASHED_PASSWORD);
         given(userRepository.saveAndFlush(any(User.class))).willAnswer(call -> call.getArgument(0));
 
-        authService.register("ada@example.com", RAW_PASSWORD, Role.CUSTOMER);
+        authService.register("Ada Lovelace", "ada@example.com",
+                RAW_PASSWORD, Role.CUSTOMER);
 
         verify(userRepository).saveAndFlush(savedUser.capture());
         assertThat(savedUser.getValue().getPasswordHash())
@@ -65,17 +66,20 @@ class AuthServiceTest {
         given(passwordEncoder.encode(RAW_PASSWORD)).willReturn(HASHED_PASSWORD);
         given(userRepository.saveAndFlush(any(User.class))).willAnswer(call -> call.getArgument(0));
 
-        authService.register("  Ada@Example.COM  ", RAW_PASSWORD, Role.SUPPLIER);
+        authService.register("  Ada Lovelace  ", "  Ada@Example.COM  ",
+                RAW_PASSWORD, Role.SUPPLIER);
 
         verify(userRepository).saveAndFlush(savedUser.capture());
         assertThat(savedUser.getValue().getEmail()).isEqualTo("ada@example.com");
+        assertThat(savedUser.getValue().getName()).isEqualTo("Ada Lovelace");
     }
 
     @Test
     void registerRejectsAnEmailThatIsAlreadyTaken() {
         given(userRepository.existsByEmail("ada@example.com")).willReturn(true);
 
-        assertThatThrownBy(() -> authService.register("ada@example.com", RAW_PASSWORD, Role.CUSTOMER))
+        assertThatThrownBy(() -> authService.register("Ada Lovelace",
+                "ada@example.com", RAW_PASSWORD, Role.CUSTOMER))
                 .isInstanceOf(DuplicateEmailException.class);
 
         verify(userRepository, never()).saveAndFlush(any(User.class));
@@ -89,13 +93,15 @@ class AuthServiceTest {
         given(userRepository.saveAndFlush(any(User.class)))
                 .willThrow(new DataIntegrityViolationException("uk_users_email"));
 
-        assertThatThrownBy(() -> authService.register("ada@example.com", RAW_PASSWORD, Role.CUSTOMER))
+        assertThatThrownBy(() -> authService.register("Ada Lovelace",
+                "ada@example.com", RAW_PASSWORD, Role.CUSTOMER))
                 .isInstanceOf(DuplicateEmailException.class);
     }
 
     @Test
     void registerRefusesToCreateAnAdminAccount() {
-        assertThatThrownBy(() -> authService.register("ada@example.com", RAW_PASSWORD, Role.ADMIN))
+        assertThatThrownBy(() -> authService.register("Ada Lovelace",
+                "ada@example.com", RAW_PASSWORD, Role.ADMIN))
                 .isInstanceOf(RoleNotSelfAssignableException.class);
 
         verify(userRepository, never()).saveAndFlush(any(User.class));

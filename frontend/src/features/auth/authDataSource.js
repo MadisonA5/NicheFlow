@@ -25,12 +25,12 @@ export async function signIn(email, password) {
     return session.user
 }
 
-export async function signUp(email, password, role = 'CUSTOMER') {
+export async function signUp(name, email, password, role = 'CUSTOMER') {
     if (!['CUSTOMER', 'SUPPLIER'].includes(role)) {
         throw new Error('Choose a customer or supplier account.')
     }
 
-    return requestAuth('register', {email, password, role})
+    return requestAuth('register', {name, email, password, role})
 }
 
 export async function requestPasswordReset(email) {

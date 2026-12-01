@@ -93,8 +93,8 @@ class MaxUtf8BytesTest {
 
     private Set<ConstraintViolation<RegisterRequest>> passwordViolations(
             String password) {
-        RegisterRequest request = new RegisterRequest("ada@example.com",
-                password, Role.CUSTOMER);
+        RegisterRequest request = new RegisterRequest("Ada Lovelace",
+                "ada@example.com", password, Role.CUSTOMER);
         return validator.validateProperty(request, "password");
     }
 }
