@@ -4,6 +4,7 @@ import {
     listListingPhotos,
     uploadListingPhoto,
 } from './listingPhotosDataSource'
+import {getSession} from '../auth/authDataSource'
 
 describe('listing photo data source', () => {
     afterEach(() => {
@@ -21,6 +22,22 @@ describe('listing photo data source', () => {
 
         await expect(listListingPhotos(4)).resolves.toEqual(photos)
         expect(fetchMock).toHaveBeenCalledWith('/api/listings/4/photos')
+    })
+
+    it('does not clear a signed-in session when a public photo request is unauthorized', async () => {
+        localStorage.setItem('nicheflow.session', JSON.stringify({
+            token: 'supplier-token',
+            user: {role: 'SUPPLIER'},
+        }))
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+            ok: false,
+            status: 401,
+            json: async () => ({detail: 'Unauthorized'}),
+        }))
+
+        await expect(listListingPhotos(4))
+            .rejects.toThrow('Unauthorized')
+        expect(getSession()?.token).toBe('supplier-token')
     })
 
     it('uploads a file as multipart data with the supplier token', async () => {

@@ -134,7 +134,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/listings").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/listings/*").permitAll()
                 .requestMatchers(HttpMethod.GET,
-                        "/api/listings/*/photos/**").permitAll()
+                        "/api/listings/*/photos",
+                        "/api/listings/*/photos/*").permitAll()
                 .requestMatchers(HttpMethod.POST,
                         "/api/listings/*/photos")
                         .hasRole("SUPPLIER")

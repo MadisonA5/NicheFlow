@@ -1,8 +1,10 @@
 import {getSession, rejectIfUnauthorized} from '../auth/authDataSource'
 
-async function readPayload(response) {
+async function readPayload(response, authenticated = false) {
     const payload = await response.json().catch(() => null)
-    rejectIfUnauthorized(response)
+    if (authenticated) {
+        rejectIfUnauthorized(response)
+    }
     if (!response.ok) {
         throw new Error(payload?.detail ?? `Photo request failed (${response.status}).`)
     }
@@ -32,7 +34,7 @@ export async function uploadListingPhoto(listingId, file) {
         headers: {Authorization: 'Bearer ' + session.token},
         body: formData,
     })
-    const payload = await readPayload(response)
+    const payload = await readPayload(response, true)
     if (!payload?.id || !payload?.url) {
         throw new Error('The listing photo response was not in the expected format.')
     }
@@ -52,5 +54,5 @@ export async function deleteListingPhoto(listingId, photoId) {
             headers: {Authorization: 'Bearer ' + session.token},
         },
     )
-    await readPayload(response)
+    await readPayload(response, true)
 }
