@@ -11,5 +11,9 @@ package com.nicheflow.security;
 
 import com.nicheflow.model.Role;
 
-public record AuthenticatedUser(Long id, String email, Role role) {
+public record AuthenticatedUser(Long id, String email, Role role, String name) {
+
+    public AuthenticatedUser(Long id, String email, Role role) {
+        this(id, email, role, null);
+    }
 }

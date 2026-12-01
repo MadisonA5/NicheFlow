@@ -155,7 +155,7 @@ class ListingIntegrationTest {
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"email":"%s","password":"%s","role":"SUPPLIER"}
+                        {"name":"Demo User","email":"%s","password":"%s","role":"SUPPLIER"}
                         """.formatted(email, SUPPLIER_PASSWORD)))
                 .andExpect(status().isCreated());
 

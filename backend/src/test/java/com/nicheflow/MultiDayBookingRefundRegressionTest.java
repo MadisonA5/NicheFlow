@@ -85,7 +85,7 @@ class MultiDayBookingRefundRegressionTest {
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"email":"%s","password":"%s","role":"%s"}
+                        {"name":"Demo User","email":"%s","password":"%s","role":"%s"}
                         """.formatted(email, PASSWORD, role)))
                 .andExpect(status().isCreated());
 

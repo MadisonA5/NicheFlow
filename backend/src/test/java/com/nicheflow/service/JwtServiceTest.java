@@ -34,7 +34,8 @@ class JwtServiceTest {
 
         AuthenticatedUser caller = service.parse(service.issue(user));
 
-        assertThat(caller).isEqualTo(new AuthenticatedUser(42L, "ada@example.com", Role.SUPPLIER));
+        assertThat(caller).isEqualTo(new AuthenticatedUser(42L,
+                "ada@example.com", Role.SUPPLIER, "Test User"));
     }
 
     @Test

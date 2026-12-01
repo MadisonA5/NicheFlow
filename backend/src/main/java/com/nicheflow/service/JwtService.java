@@ -38,6 +38,7 @@ public class JwtService {
 
     private static final String ROLE_CLAIM = "role";
     private static final String EMAIL_CLAIM = "email";
+    private static final String NAME_CLAIM = "name";
 
     private final SecretKey key;
     private final Duration expiration;
@@ -87,6 +88,7 @@ public class JwtService {
                 .subject(String.valueOf(user.getId()))
                 .claim(EMAIL_CLAIM, user.getEmail())
                 .claim(ROLE_CLAIM, user.getRole().name())
+                .claim(NAME_CLAIM, user.getName())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(expiration)))
                 .signWith(key)
@@ -152,7 +154,8 @@ public class JwtService {
         return new AuthenticatedUser(
                 Long.valueOf(claims.getSubject()),
                 claims.get(EMAIL_CLAIM, String.class),
-                Role.valueOf(claims.get(ROLE_CLAIM, String.class)));
+                Role.valueOf(claims.get(ROLE_CLAIM, String.class)),
+                claims.get(NAME_CLAIM, String.class));
     }
 
     /**

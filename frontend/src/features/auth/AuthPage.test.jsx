@@ -2,7 +2,7 @@ import {fireEvent, render, screen, waitFor} from '@testing-library/react'
 import {MemoryRouter, Route, Routes} from 'react-router-dom'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 import AuthPage from './AuthPage'
-import {resetPassword, requestPasswordReset} from './authDataSource'
+import {resetPassword, requestPasswordReset, signUp} from './authDataSource'
 
 vi.mock('./authDataSource', () => ({
     requestPasswordReset: vi.fn(),
@@ -10,6 +10,43 @@ vi.mock('./authDataSource', () => ({
     signIn: vi.fn(),
     signUp: vi.fn(),
 }))
+
+describe('account registration', () => {
+   beforeEach(() => {
+       vi.clearAllMocks()
+   })
+
+   it('submits the supplied name with the registration details', async () => {
+       signUp.mockResolvedValue({})
+       render(
+           <MemoryRouter initialEntries={['/sign-up']}>
+               <Routes>
+                   <Route
+                       path="/sign-up"
+                       element={<AuthPage mode="sign-up"/>}
+                   />
+               </Routes>
+           </MemoryRouter>,
+       )
+
+       fireEvent.change(screen.getByLabelText('Name'), {
+           target: {value: 'Ada Lovelace'},
+       })
+       fireEvent.change(screen.getByLabelText('Email'), {
+           target: {value: 'ada@example.com'},
+       })
+       fireEvent.change(screen.getByLabelText('Password'), {
+           target: {value: 'correct-horse'},
+       })
+       fireEvent.click(screen.getByRole('button', {name: 'Create account'}))
+
+       await waitFor(() => {
+           expect(signUp).toHaveBeenCalledWith(
+               'Ada Lovelace', 'ada@example.com', 'correct-horse', 'CUSTOMER',
+           )
+       })
+   })
+})
 
 describe('password reset page', () => {
     beforeEach(() => {

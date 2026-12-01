@@ -61,7 +61,7 @@ class AuthPasswordBoundaryTest {
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"email":"%s","password":"%s","role":"CUSTOMER"}
+                        {"name":"Demo User","email":"%s","password":"%s","role":"CUSTOMER"}
                         """.formatted(email, password)))
                 .andExpect(status().isCreated());
 

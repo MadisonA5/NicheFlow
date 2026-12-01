@@ -71,8 +71,8 @@ class RegisterEquivalencePartitionTest {
                 .willAnswer(call -> call.getArgument(0));
 
         // To create the account with the role the client asked for
-        User created = authService.register("ada@example.com",
-                RAW_PASSWORD, role);
+        User created = authService.register("Ada Lovelace",
+                "ada@example.com", RAW_PASSWORD, role);
 
         verify(userRepository).saveAndFlush(savedUser.capture());
         assertThat(created.getRole()).isEqualTo(role);
@@ -90,7 +90,7 @@ class RegisterEquivalencePartitionTest {
      */
     @Test
     void invalidRoleClassRejectsAdmin() {
-        assertThatThrownBy(() -> authService.register(
+        assertThatThrownBy(() -> authService.register("Ada Lovelace",
                 "ada@example.com", RAW_PASSWORD, Role.ADMIN))
                 .isInstanceOf(RoleNotSelfAssignableException.class)
                 .hasMessage("The ADMIN role cannot be assigned "
@@ -123,7 +123,8 @@ class RegisterEquivalencePartitionTest {
                 .willAnswer(call -> call.getArgument(0));
 
         // To show both representatives create one normalized account
-        authService.register(typedEmail, RAW_PASSWORD, Role.CUSTOMER);
+        authService.register("Ada Lovelace", typedEmail, RAW_PASSWORD,
+                Role.CUSTOMER);
 
         verify(userRepository).saveAndFlush(savedUser.capture());
         assertThat(savedUser.getValue().getEmail()).isEqualTo(storedEmail);
@@ -148,8 +149,8 @@ class RegisterEquivalencePartitionTest {
         given(userRepository.existsByEmail("ada@example.com"))
                 .willReturn(true);
 
-        assertThatThrownBy(() -> authService.register(typedEmail,
-                RAW_PASSWORD, Role.SUPPLIER))
+        assertThatThrownBy(() -> authService.register("Ada Lovelace",
+                typedEmail, RAW_PASSWORD, Role.SUPPLIER))
                 .isInstanceOf(DuplicateEmailException.class)
                 .hasMessage("An account already exists for "
                         + "ada@example.com");

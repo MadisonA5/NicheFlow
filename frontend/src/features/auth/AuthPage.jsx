@@ -19,7 +19,7 @@ const pageContent = {
         heading: 'Create your account',
         description: 'Join your neighborhood and find something local.',
         button: 'Create account',
-        fields: ['email', 'password'],
+        fields: ['name', 'email', 'password'],
     },
     'forgot-password': {
         heading: 'Reset your password',
@@ -79,6 +79,7 @@ function AuthPage({mode}) {
 
         const formData = new FormData(event.currentTarget)
         const email = formData.get('email')
+        const name = formData.get('name')
         const password = formData.get('password')
         const role = formData.get('role')
 
@@ -112,7 +113,7 @@ function AuthPage({mode}) {
                 await signIn(email, password)
                 navigate('/', {replace: true})
             } else {
-                await signUp(email, password, role)
+                await signUp(name, email, password, role)
                 setMessage(
                     `Your ${role === 'SUPPLIER' ? 'supplier' : 'customer'} account is ready. You can now sign in.`,
                 )
@@ -167,7 +168,9 @@ function AuthPage({mode}) {
                                         maxLength={
                                             ['password', 'confirmPassword'].includes(field)
                                                 ? 72
-                                                : undefined
+                                                : field === 'name'
+                                                    ? 120
+                                                    : undefined
                                         }
                                         autoComplete={
                                             field === 'password' && mode === 'sign-in'

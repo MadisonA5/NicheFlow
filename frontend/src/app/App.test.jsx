@@ -315,6 +315,7 @@ describe('NicheFlow landing page', () => {
         expect(
             await screen.findByRole('heading', {name: 'Create your account'}),
         ).toBeInTheDocument()
+        expect(screen.getByRole('textbox', {name: 'Name'})).toBeRequired()
         expect(screen.getByRole('textbox', {name: 'Email'})).toBeRequired()
         expect(screen.getByRole('combobox', {name: 'Account type'}))
             .toHaveValue('CUSTOMER')
@@ -345,6 +346,9 @@ describe('NicheFlow landing page', () => {
 
         fireEvent.click(screen.getByRole('link', {name: 'Sign in'}))
         fireEvent.click(await screen.findByRole('link', {name: 'Create an account'}))
+        fireEvent.change(await screen.findByRole('textbox', {name: 'Name'}), {
+            target: {value: 'Ada Lovelace'},
+        })
         fireEvent.change(await screen.findByRole('textbox', {name: 'Email'}), {
             target: {value: 'maker@example.com'},
         })
@@ -363,6 +367,7 @@ describe('NicheFlow landing page', () => {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
+                name: 'Ada Lovelace',
                 email: 'maker@example.com',
                 password: 'correct-horse',
                 role: 'SUPPLIER',
