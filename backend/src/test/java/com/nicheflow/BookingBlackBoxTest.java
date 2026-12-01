@@ -202,6 +202,22 @@ class BookingBlackBoxTest {
     }
 
     @Test
+    void supplierDeclinesPendingBookingAndReleasesItsTime() throws Exception {
+        String supplier = login("SUPPLIER");
+        long listingId = createListing(supplier);
+        String firstCustomer = login("CUSTOMER");
+        long bookingId = createBooking(firstCustomer, listingId);
+
+        changeStatus(supplier, bookingId, "decline")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DECLINED"));
+
+        book(login("CUSTOMER"), listingId, T10, T11)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"));
+    }
+
+    @Test
     void accessInstructionsAreOnlyReturnedToTheConfirmedBookingCustomer()
             throws Exception {
         String supplier = login("SUPPLIER");

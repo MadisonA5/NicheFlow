@@ -34,7 +34,7 @@ Full feature breakdown, prioritized with MoSCoW and mapped to requirement IDs fo
 | BO-01 | Supplier blackout dates | **Implemented** | Suppliers mark UTC windows on their own listings as unavailable, separate from the booking lifecycle. A blackout is rejected if it overlaps an existing booking or another blackout (enforced with a database exclusion constraint and covered by concurrency tests), and it is folded into the public availability view alongside reserved booking windows. |
 | LST-02 | Browse and basic search | **Partial** | The backend provides keyword, category, and price search with pagination. The frontend provides additional client-side location filtering, category/price controls, and sorting. |
 | BK-01 | Booking with availability check | **Implemented** | Customers book open time ranges and overlapping requests are blocked by application checks, a database constraint, and concurrency tests. |
-| BK-02 | Booking state machine | **Implemented** | Backend transitions cover pending → accepted → confirmed → completed and cancellation, each via its own endpoint, with authorization rules for which party may make each move and tests covering every valid and invalid transition. |
+| BK-02 | Booking state machine | **Implemented** | Backend transitions cover pending → accepted/declined, accepted → confirmed, confirmed → completed, and cancellation, with supplier/customer authorization and tests for valid and invalid transitions. Declined requests release their reserved time without charging the customer. |
 | BK-03 | Payment through a mocked Stripe layer | **Implemented** | Confirmation charges through an idempotent mock payment client. Live Stripe processing and webhook handling remain planned/excluded. |
 | BK-04 | Cancellation and refund calculation | **Implemented** | Cancellation stores a timing-based refund amount; unit tests cover refund and boundary behavior. |
 | BK-05 | Timezone-safe scheduling | **Implemented** | Booking timestamps use UTC and timezone and DST behavior is covered by backend tests. |
@@ -83,7 +83,7 @@ New requirements should receive a stable ID under the appropriate module, follow
 | Listings | `GET /api/listings`, `GET /api/listings/{id}`, `POST /api/listings`, `PUT /api/listings/{id}`, `POST /api/listings/{id}/deactivate`, `POST /api/listings/{id}/reactivate` |
 | Listing photos | `GET /api/listings/{id}/photos`, `GET /api/listings/{id}/photos/{photoId}`, `POST /api/listings/{id}/photos` (supplier multipart upload), `DELETE /api/listings/{id}/photos/{photoId}` (supplier) |
 | Listing blackouts | `GET /api/listings/{id}/blackouts`, `POST /api/listings/{id}/blackouts`, `DELETE /api/listings/{id}/blackouts/{blackoutId}` |
-| Bookings | `GET /api/bookings/availability/{listingId}`, `POST /api/bookings`, `GET /api/bookings/{id}/access-instructions` (own confirmed/completed booking customer only), `PUT /api/bookings/{id}/accept`, `PUT /api/bookings/{id}/confirm`, `PUT /api/bookings/{id}/complete`, `PUT /api/bookings/{id}/cancel` |
+| Bookings | `GET /api/bookings/availability/{listingId}`, `POST /api/bookings`, `GET /api/bookings/{id}/access-instructions` (own confirmed/completed booking customer only), `PUT /api/bookings/{id}/accept`, `PUT /api/bookings/{id}/decline` (listing supplier), `PUT /api/bookings/{id}/confirm`, `PUT /api/bookings/{id}/complete`, `PUT /api/bookings/{id}/cancel` |
 | Reviews | `GET /api/bookings/{id}/reviews`, `POST /api/bookings/{id}/reviews`, `GET /api/listings/{id}/reviews` |
 | Administration | `GET /api/admin/users`, `GET /api/admin/bookings` |
 
@@ -194,7 +194,7 @@ cd backend
 
 Flyway SQL migrations are in `backend/src/main/resources/db/migration/`.
 Migration versions must be unique and sequential; the current schema migrations
-are V1–V13, so add new migrations with the next unused version. Do not change
+are V1–V14, so add new migrations with the next unused version. Do not change
 migrations that have already been applied to a shared database.
 
 ## Running the Frontend
