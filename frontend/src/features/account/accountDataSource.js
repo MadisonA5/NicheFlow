@@ -79,6 +79,29 @@ export async function acceptBooking(bookingId) {
     return payload
 }
 
+export async function declineBooking(bookingId) {
+    const session = getSession()
+    if (!session?.token || session.user.role !== 'SUPPLIER') {
+        throw new Error('Sign in with a supplier account to decline bookings.')
+    }
+
+    const response = await fetch(`/api/bookings/${bookingId}/decline`, {
+        method: 'PUT',
+        headers: {Authorization: `Bearer ${session.token}`},
+    })
+    const payload = await response.json().catch(() => null)
+
+    rejectIfUnauthorized(response)
+    if (!response.ok) {
+        throw new Error(payload?.detail ?? `Booking request failed (${response.status}).`)
+    }
+    if (Number(payload?.id) !== Number(bookingId) || payload?.status !== 'DECLINED') {
+        throw new Error('The booking response was not in the expected format.')
+    }
+
+    return payload
+}
+
 export async function completeBooking(bookingId) {
     const session = getSession()
     if (!session?.token || session.user.role !== 'SUPPLIER') {

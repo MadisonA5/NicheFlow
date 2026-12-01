@@ -28,10 +28,12 @@ import com.nicheflow.repository.ReviewRepository.ListingRatingSummary;
 import com.nicheflow.repository.ReviewRepository.UserRatingSummary;
 import com.nicheflow.security.AuthenticatedUser;
 import com.nicheflow.service.JwtService;
+import com.nicheflow.service.BookingService;
 import com.nicheflow.service.ListingService;
 import com.nicheflow.service.ReviewService;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -49,6 +51,9 @@ class AccountControllerTest {
 
     @MockitoBean
     private BookingRepository bookingRepository;
+
+    @MockitoBean
+    private BookingService bookingService;
 
     @MockitoBean
     private ListingService listingService;
@@ -73,6 +78,7 @@ class AccountControllerTest {
                 .andExpect(jsonPath("$.bookings").isEmpty());
 
         verify(bookingRepository).findAllForCustomer(9L);
+        verify(bookingService).completeExpiredBookings(any(Instant.class));
     }
 
     @Test
@@ -91,6 +97,7 @@ class AccountControllerTest {
 
         verify(listingRepository).findAllBySupplierId(7L);
         verify(bookingRepository).findAllForSupplier(7L);
+        verify(bookingService).completeExpiredBookings(any(Instant.class));
     }
 
     @Test

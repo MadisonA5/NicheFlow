@@ -62,6 +62,8 @@ class BookingServiceTest {
             "2026-11-01T15:00:00Z");
     private static final Instant END = Instant.parse(
             "2026-11-01T16:00:00Z");
+    private static final Instant NOW = Instant.parse(
+            "2026-11-01T16:00:00Z");
 
     private final User customer = TestUsers.withId(9L, "bob@example.com",
             "$2a$10$hashed", Role.CUSTOMER);
@@ -91,6 +93,17 @@ class BookingServiceTest {
 
     @InjectMocks
     private BookingService bookingService;
+
+    @Test
+    void completesAcceptedOrConfirmedBookingsThatHaveEnded() {
+        given(bookingRepository
+                .completeAcceptedOrConfirmedBookingsThatHaveEnded(NOW))
+                .willReturn(2);
+
+        assertThat(bookingService.completeExpiredBookings(NOW)).isEqualTo(2);
+        verify(bookingRepository)
+                .completeAcceptedOrConfirmedBookingsThatHaveEnded(NOW);
+    }
 
     @Captor
     private ArgumentCaptor<Booking> savedBooking;
