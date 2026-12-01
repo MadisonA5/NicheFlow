@@ -29,7 +29,7 @@ Full feature breakdown, prioritized with MoSCoW and mapped to requirement IDs fo
 |---|---|---|---|
 | AUTH-01 | Registration and login | **Implemented** | Customer and supplier self-registration, secure password hashing, JWT login, duplicate-email and credential tests. Admin accounts are not self-registered. |
 | AUTH-02 | Role-based access control | **Implemented** | Customer, supplier, and admin roles are enforced on protected endpoints; account and ownership tests cover authorization. |
-| AUTH-03 | Password reset | **Planned** | The UI route exists, but it does not send reset email or change a password because no reset API or email provider is connected. |
+| AUTH-03 | Password reset | **Implemented** | Users request an email reset link and set a new password with a single-use token that expires after 30 minutes. Tokens are stored as SHA-256 hashes; requests do not reveal whether an account exists. SMTP settings are required to send reset email. |
 | LST-01 | Supplier listing management | **Partial** | Suppliers create, edit, and deactivate listings and view account activity. Listing fields and ownership are implemented; photos and private access instructions are not yet implemented. |
 | BO-01 | Supplier blackout dates | **Implemented** | Suppliers mark UTC windows on their own listings as unavailable, separate from the booking lifecycle. A blackout is rejected if it overlaps an existing booking or another blackout (enforced with a database exclusion constraint and covered by concurrency tests), and it is folded into the public availability view alongside reserved booking windows. |
 | LST-02 | Browse and basic search | **Partial** | The backend provides keyword, category, and price search with pagination. The frontend provides additional client-side location filtering, category/price controls, and sorting. |
@@ -78,7 +78,7 @@ New requirements should receive a stable ID under the appropriate module, follow
 | Area | Implemented routes |
 |---|---|
 | Health | `GET /health` |
-| Authentication | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` |
+| Authentication | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/password-reset/request`, `POST /api/auth/password-reset/confirm` |
 | Account | `GET /api/account` |
 | Listings | `GET /api/listings`, `GET /api/listings/{id}`, `POST /api/listings`, `PUT /api/listings/{id}`, `POST /api/listings/{id}/deactivate` |
 | Listing blackouts | `GET /api/listings/{id}/blackouts`, `POST /api/listings/{id}/blackouts`, `DELETE /api/listings/{id}/blackouts/{blackoutId}` |
@@ -145,6 +145,37 @@ cd backend
 
 The backend reads database settings from `NICHEFLOW_DB_URL`, `NICHEFLOW_DB_USERNAME`, and `NICHEFLOW_DB_PASSWORD`. It also reads the JWT signing key from `NICHEFLOW_JWT_SECRET`; set it to a random value of at least 32 bytes outside local development.
 
+Password reset requires an SMTP service. Configure `SPRING_MAIL_HOST`,
+`SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, and `SPRING_MAIL_PASSWORD` for
+your provider, plus `NICHEFLOW_MAIL_FROM` for the sender address. Use an
+app-specific SMTP password where supported; keep credentials in environment
+variables and never commit them. Set `NICHEFLOW_FRONTEND_URL` to the frontend
+origin that should receive reset links (defaults to
+`http://localhost:5173`). Without SMTP configuration, reset requests return
+`503 Password reset unavailable`. Unknown email addresses receive the same
+accepted response as known addresses.
+
+For local testing without sending real email, run Mailpit in Docker:
+
+```powershell
+docker run --name nicheflow-mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit
+```
+
+In the backend terminal, point the app to Mailpit before starting Spring Boot:
+
+```powershell
+$env:SPRING_MAIL_HOST = "localhost"
+$env:SPRING_MAIL_PORT = "1025"
+$env:NICHEFLOW_MAIL_FROM = "noreply@nicheflow.local"
+.\mvnw.cmd spring-boot:run
+```
+
+Open `http://localhost:8025/` to view captured reset emails. On macOS or Linux,
+start the same Docker container, then export `SPRING_MAIL_HOST=localhost`,
+`SPRING_MAIL_PORT=1025`, and `NICHEFLOW_MAIL_FROM=noreply@nicheflow.local`
+before running `./mvnw spring-boot:run`. For later starts, use
+`docker start nicheflow-mailpit`.
+
 If startup fails because of duplicate or stale Flyway migration files in the
 compiled output, clean the backend build and start it again:
 
@@ -162,7 +193,7 @@ cd backend
 
 Flyway SQL migrations are in `backend/src/main/resources/db/migration/`.
 Migration versions must be unique and sequential; the current schema migrations
-are V1–V9, so add new migrations with the next unused version. Do not change
+are V1–V10, so add new migrations with the next unused version. Do not change
 migrations that have already been applied to a shared database.
 
 ## Running the Frontend

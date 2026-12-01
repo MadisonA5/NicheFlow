@@ -33,6 +33,14 @@ export async function signUp(email, password, role = 'CUSTOMER') {
     return requestAuth('register', {email, password, role})
 }
 
+export async function requestPasswordReset(email) {
+    return requestAuth('password-reset/request', {email})
+}
+
+export async function resetPassword(token, password) {
+    return requestAuth('password-reset/confirm', {token, password})
+}
+
 export function getSession() {
     const storedSession = localStorage.getItem(sessionKey)
     if (!storedSession) return null

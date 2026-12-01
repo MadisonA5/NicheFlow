@@ -1,7 +1,12 @@
 import {useState} from 'react'
-import {Link, useNavigate} from 'react-router-dom'
+import {Link, useNavigate, useSearchParams} from 'react-router-dom'
 import nicheFlowLogo from '../../assets/nicheflow logo1.png'
-import {signIn, signUp} from './authDataSource'
+import {
+    requestPasswordReset,
+    resetPassword,
+    signIn,
+    signUp,
+} from './authDataSource'
 
 const pageContent = {
     'sign-in': {
@@ -22,6 +27,12 @@ const pageContent = {
         button: 'Send reset link',
         fields: ['email'],
     },
+    'reset-password': {
+        heading: 'Choose a new password',
+        description: 'Choose a new password for your NicheFlow account.',
+        button: 'Update password',
+        fields: ['password', 'confirmPassword'],
+    },
 }
 
 const fieldDetails = {
@@ -32,12 +43,18 @@ const fieldDetails = {
         type: 'password',
         autoComplete: 'new-password',
     },
+    confirmPassword: {
+        label: 'Confirm password',
+        type: 'password',
+        autoComplete: 'new-password',
+    },
 }
 
 function AuthPage({mode}) {
     const [message, setMessage] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)
     const navigate = useNavigate()
+    const [searchParams] = useSearchParams()
     const content = pageContent[mode]
 
     async function handleSubmit(event) {
@@ -45,9 +62,18 @@ function AuthPage({mode}) {
         setMessage('')
 
         if (mode === 'forgot-password') {
-            setMessage(
-                'Password reset is not connected yet. No reset email was sent.',
-            )
+            const formData = new FormData(event.currentTarget)
+            setIsSubmitting(true)
+            try {
+                await requestPasswordReset(formData.get('email'))
+                setMessage(
+                    'If an account exists for that email, we’ll email a reset link shortly.',
+                )
+            } catch (error) {
+                setMessage(error.message)
+            } finally {
+                setIsSubmitting(false)
+            }
             return
         }
 
@@ -55,6 +81,30 @@ function AuthPage({mode}) {
         const email = formData.get('email')
         const password = formData.get('password')
         const role = formData.get('role')
+
+        if (mode === 'reset-password') {
+            if (password !== formData.get('confirmPassword')) {
+                setMessage('Passwords do not match.')
+                return
+            }
+            const token = searchParams.get('token')
+            if (!token) {
+                setMessage('This password reset link is invalid or has expired.')
+                return
+            }
+            setIsSubmitting(true)
+            try {
+                await resetPassword(token, password)
+                setMessage('Your password has been updated. You can now sign in.')
+                navigate('/reset-password', {replace: true})
+            } catch (error) {
+                setMessage(error.message)
+            } finally {
+                setIsSubmitting(false)
+            }
+            return
+        }
+
         setIsSubmitting(true)
 
         try {
@@ -92,7 +142,9 @@ function AuthPage({mode}) {
                         <p className="auth-preview-note">
                             {mode === 'sign-up'
                                 ? 'Choose customer to book listings or supplier to create and manage listings.'
-                                : 'Password reset is not connected yet.'}
+                                : mode === 'forgot-password'
+                                    ? 'We’ll email you a single-use link that expires after 30 minutes.'
+                                    : 'The reset link expires after 30 minutes and can only be used once.'}
                         </p>
                     )}
 
@@ -108,8 +160,13 @@ function AuthPage({mode}) {
                                         name={field}
                                         required
                                         minLength={
-                                            field === 'password'
+                                            ['password', 'confirmPassword'].includes(field)
                                                 ? 8
+                                                : undefined
+                                        }
+                                        maxLength={
+                                            ['password', 'confirmPassword'].includes(field)
+                                                ? 72
                                                 : undefined
                                         }
                                         autoComplete={
@@ -160,6 +217,10 @@ function AuthPage({mode}) {
                     ) : mode === 'sign-up' ? (
                         <p className="auth-switch">
                             Already have an account? <Link to="/sign-in">Sign in</Link>
+                        </p>
+                    ) : mode === 'reset-password' ? (
+                        <p className="auth-switch">
+                            <Link to="/sign-in">Back to sign in</Link>
                         </p>
                     ) : (
                         <p className="auth-switch">

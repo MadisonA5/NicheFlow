@@ -1184,7 +1184,7 @@ describe('NicheFlow landing page', () => {
         })
     })
 
-    it('shows a clear non-connected message when submitting password reset', async () => {
+    it('shows a generic confirmation when requesting password reset', async () => {
         render(<App/>)
 
         fireEvent.click(screen.getByRole('link', {name: 'Sign in'}))
@@ -1203,7 +1203,7 @@ describe('NicheFlow landing page', () => {
 
         expect(
             await screen.findByRole('status'),
-        ).toHaveTextContent('No reset email was sent.')
+        ).toHaveTextContent('If an account exists for that email')
     })
 
     it('opens a listing detail page and proceeds to its booking form', async () => {
