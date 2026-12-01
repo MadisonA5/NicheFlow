@@ -84,7 +84,8 @@ class ListingControllerTest {
         Listing stored = TestListings.withId(3L, "Kayak", "SPORTS",
                 new BigDecimal("25.00"), owner);
         given(listingService.create(eq(caller), eq("Kayak"), eq("SPORTS"),
-                any(), eq(LOCATION), eq(DESCRIPTION))).willReturn(stored);
+                any(), eq(LOCATION), eq(DESCRIPTION), isNull()))
+                .willReturn(stored);
 
         mockMvc.perform(post("/api/listings")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer good-token")
@@ -96,7 +97,7 @@ class ListingControllerTest {
                 .andExpect(jsonPath("$.active").value(true));
 
         verify(listingService).create(eq(caller), eq("Kayak"),
-                eq("SPORTS"), any(), eq(LOCATION), eq(DESCRIPTION));
+                eq("SPORTS"), any(), eq(LOCATION), eq(DESCRIPTION), isNull());
     }
 
     /**
@@ -112,7 +113,8 @@ class ListingControllerTest {
         Listing stored = TestListings.withId(3L, "Kayak", "SPORTS",
                 new BigDecimal("25.00"), owner);
         given(listingService.create(eq(caller), eq("Kayak"), eq("SPORTS"),
-                any(), eq(LOCATION), eq(DESCRIPTION))).willReturn(stored);
+                any(), eq(LOCATION), eq(DESCRIPTION), isNull()))
+                .willReturn(stored);
 
         mockMvc.perform(post("/api/listings")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer good-token")
@@ -123,7 +125,7 @@ class ListingControllerTest {
                 .andExpect(jsonPath("$.description").value(DESCRIPTION));
 
         verify(listingService).create(eq(caller), eq("Kayak"),
-                eq("SPORTS"), any(), eq(LOCATION), eq(DESCRIPTION));
+                eq("SPORTS"), any(), eq(LOCATION), eq(DESCRIPTION), isNull());
     }
 
     /**
@@ -156,7 +158,7 @@ class ListingControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(listingService, never()).create(any(), any(), any(),
-                any(), any(), any());
+                any(), any(), any(), any());
     }
 
     /**
@@ -187,7 +189,7 @@ class ListingControllerTest {
     void updateWhenTheServiceDeniesOwnershipReturns403() throws Exception {
         AuthenticatedUser other = supplier(8L, "other-token");
         given(listingService.update(eq(other), eq(3L), any(), any(),
-                any(), any(), any()))
+                any(), any(), any(), any()))
                 .willThrow(new ListingAccessDeniedException());
 
         mockMvc.perform(put("/api/listings/3")
@@ -205,7 +207,7 @@ class ListingControllerTest {
     void updateWhenTheListingIsMissingReturns404() throws Exception {
         AuthenticatedUser caller = supplier(7L, "good-token");
         given(listingService.update(eq(caller), eq(99L), any(), any(),
-                any(), any(), any()))
+                any(), any(), any(), any()))
                 .willThrow(new ListingNotFoundException(99L));
 
         mockMvc.perform(put("/api/listings/99")
@@ -228,7 +230,7 @@ class ListingControllerTest {
         Listing updated = TestListings.withId(3L, "New kayak", "SPORTS",
                 new BigDecimal("25.00"), owner);
         given(listingService.update(eq(caller), eq(3L), any(), any(),
-                any(), any(), any())).willReturn(updated);
+                any(), any(), any(), any())).willReturn(updated);
         given(listingService.ratingSummaries(List.of(3L)))
                 .willReturn(Map.of(3L, ratingSummary(3L, 4.5, 2L)));
 
@@ -398,7 +400,7 @@ class ListingControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(listingService, never()).create(any(), any(), any(),
-                any(), any(), any());
+                any(), any(), any(), any());
     }
 
     /**
@@ -474,7 +476,7 @@ class ListingControllerTest {
                 .andExpect(jsonPath("$.errors.title").exists());
 
         verify(listingService, never()).create(any(), any(), any(),
-                any(), any(), any());
+                any(), any(), any(), any());
     }
 
     /**
@@ -498,7 +500,29 @@ class ListingControllerTest {
                 .andExpect(jsonPath("$.errors.title").exists());
 
         verify(listingService, never()).create(any(), any(), any(),
-                any(), any(), any());
+                any(), any(), any(), any());
+    }
+
+    @Test
+    void createWithOver1000AccessInstructionCharactersReturns400()
+            throws Exception {
+        supplier(7L, "good-token");
+        String instructions = "A".repeat(1001);
+
+        mockMvc.perform(post("/api/listings")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer good-token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"title":"Kayak","category":"SPORTS","price":25.00,\
+                        "location":"Edmonton",\
+                        "description":"A day on the river.",\
+                        "accessInstructions":"%s"}
+                        """.formatted(instructions)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.accessInstructions").exists());
+
+        verify(listingService, never()).create(any(), any(), any(),
+                any(), any(), any(), any());
     }
 
     /**
@@ -521,7 +545,7 @@ class ListingControllerTest {
                 .andExpect(jsonPath("$.errors.category").exists());
 
         verify(listingService, never()).create(any(), any(), any(),
-                any(), any(), any());
+                any(), any(), any(), any());
     }
 
     /**
@@ -545,7 +569,7 @@ class ListingControllerTest {
                 .andExpect(jsonPath("$.errors.category").exists());
 
         verify(listingService, never()).create(any(), any(), any(),
-                any(), any(), any());
+                any(), any(), any(), any());
     }
 
     /**
@@ -568,7 +592,7 @@ class ListingControllerTest {
                 .andExpect(jsonPath("$.errors.price").exists());
 
         verify(listingService, never()).create(any(), any(), any(),
-                any(), any(), any());
+                any(), any(), any(), any());
     }
 
     /**
@@ -588,7 +612,7 @@ class ListingControllerTest {
                 .andExpect(jsonPath("$.errors.listingId").exists());
 
         verify(listingService, never()).update(any(), any(), any(),
-                any(), any(), any(), any());
+                any(), any(), any(), any(), any());
     }
 
     /**

@@ -3,6 +3,7 @@ import {Link, useParams} from 'react-router-dom'
 import useListing from './useListing'
 import {getSession} from '../auth/authDataSource'
 import {listReviewsForListing} from '../reviews/reviewsDataSource'
+import {listListingPhotos} from './listingPhotosDataSource'
 
 function ListingDetailPage() {
     const {listingId} = useParams()
@@ -10,6 +11,7 @@ function ListingDetailPage() {
     const {listing, isLoading, loadError} = useListing(listingId)
     const [reviews, setReviews] = useState([])
     const [reviewsError, setReviewsError] = useState('')
+    const [photos, setPhotos] = useState([])
 
     useEffect(() => {
         if (!listing) {
@@ -32,6 +34,21 @@ function ListingDetailPage() {
         }
     }, [listing])
 
+    useEffect(() => {
+        if (!listing) return undefined
+        let isCurrent = true
+        listListingPhotos(listing.id)
+            .then((result) => {
+                if (isCurrent) setPhotos(result)
+            })
+            .catch(() => {
+                if (isCurrent) setPhotos([])
+            })
+        return () => {
+            isCurrent = false
+        }
+    }, [listing])
+
     if (isLoading) {
         return <p className="listing-page-message" role="status">Loading listing…</p>
     }
@@ -48,10 +65,22 @@ function ListingDetailPage() {
         <main className="listing-page">
             <Link className="back-link" to="/">← Back to explore</Link>
             <article className="listing-detail">
-                <div className={`listing-detail-art ${listing.color}`} aria-hidden="true">
-                    <span>{listing.icon}</span>
-                    <span className="art-sparkle">✳</span>
-                </div>
+                {photos.length > 0 ? (
+                    <div className="listing-detail-photos" aria-label="Listing photos">
+                        {photos.map((photo) => (
+                            <img
+                                key={photo.id}
+                                src={photo.url}
+                                alt={listing.title}
+                            />
+                        ))}
+                    </div>
+                ) : (
+                    <div className={`listing-detail-art ${listing.color}`} aria-hidden="true">
+                        <span>{listing.icon}</span>
+                        <span className="art-sparkle">✳</span>
+                    </div>
+                )}
                 <div className="listing-detail-content">
                     <p className="listing-category">{listing.category}</p>
                     <h1>{listing.title}</h1>

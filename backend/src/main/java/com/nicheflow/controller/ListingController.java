@@ -76,7 +76,7 @@ public class ListingController {
         // To persist the listing owned by this JWT subject
         Listing listing = listingService.create(caller, request.title(),
                 request.category(), request.price(), request.location(),
-                request.description());
+                request.description(), request.accessInstructions());
 
         return ListingResponse.from(listing);
     }
@@ -161,7 +161,8 @@ public class ListingController {
         // To overwrite fields only after the service checks ownership
         Listing listing = listingService.update(caller, listingId,
                 request.title(), request.category(), request.price(),
-                request.location(), request.description());
+                request.location(), request.description(),
+                request.accessInstructions());
 
         return withRating(listing);
     }
@@ -182,6 +183,25 @@ public class ListingController {
             @PathVariable @Min(1) Long listingId) {
         // To hide the listing using the same JWT principal as /me
         Listing listing = listingService.deactivate(caller, listingId);
+
+        return withRating(listing);
+    }
+
+    /**
+     * reactivate - This function sets active to true when the JWT caller
+     * owns the listing.
+     *
+     * Parameters:
+     * caller - The identity parsed out of a valid JWT
+     * listingId - The listing to offer again; must be 1 or greater
+     *
+     * Return - The listing with active true
+     */
+    @PostMapping("/{listingId}/reactivate")
+    public ListingResponse reactivate(
+            @AuthenticationPrincipal AuthenticatedUser caller,
+            @PathVariable @Min(1) Long listingId) {
+        Listing listing = listingService.reactivate(caller, listingId);
 
         return withRating(listing);
     }

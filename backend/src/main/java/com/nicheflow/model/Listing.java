@@ -46,6 +46,9 @@ public class Listing {
     @Column(nullable = false, length = 2000)
     private String description;
 
+    @Column(name = "access_instructions", length = 1000)
+    private String accessInstructions;
+
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "supplier_id", nullable = false)
     private User supplier;
@@ -194,6 +197,14 @@ public class Listing {
      */
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getAccessInstructions() {
+        return accessInstructions;
+    }
+
+    public void setAccessInstructions(String accessInstructions) {
+        this.accessInstructions = accessInstructions;
     }
 
     /**

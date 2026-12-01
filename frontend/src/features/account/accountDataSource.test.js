@@ -4,6 +4,7 @@ import {
     completeBooking,
     deactivateListing,
     getAccount,
+    reactivateListing,
     updateListing,
 } from './accountDataSource'
 
@@ -104,6 +105,25 @@ describe('account data source', () => {
 
         await expect(deactivateListing(14)).resolves.toEqual(inactiveListing)
         expect(fetchMock).toHaveBeenCalledWith('/api/listings/14/deactivate', {
+            method: 'POST',
+            headers: {Authorization: 'Bearer supplier.jwt.token'},
+        })
+    })
+
+    it('reactivates a listing using the supplier token', async () => {
+        localStorage.setItem('nicheflow.session', JSON.stringify({
+            token: 'supplier.jwt.token',
+            user: {id: 7, role: 'SUPPLIER'},
+        }))
+        const activeListing = {id: 14, active: true}
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: true,
+            json: async () => activeListing,
+        })
+        vi.stubGlobal('fetch', fetchMock)
+
+        await expect(reactivateListing(14)).resolves.toEqual(activeListing)
+        expect(fetchMock).toHaveBeenCalledWith('/api/listings/14/reactivate', {
             method: 'POST',
             headers: {Authorization: 'Bearer supplier.jwt.token'},
         })

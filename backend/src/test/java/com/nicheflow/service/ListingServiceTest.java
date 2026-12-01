@@ -91,13 +91,15 @@ class ListingServiceTest {
                 .willAnswer(call -> call.getArgument(0));
 
         listingService.create(ownerCaller, "Kayak", "SPORTS", PRICE,
-                LOCATION, DESCRIPTION);
+                LOCATION, DESCRIPTION, "Use the west entrance.");
 
         verify(listingRepository).save(savedListing.capture());
         assertThat(savedListing.getValue().getSupplier()).isSameAs(owner);
         assertThat(savedListing.getValue().getLocation()).isEqualTo(LOCATION);
         assertThat(savedListing.getValue().getDescription())
                 .isEqualTo(DESCRIPTION);
+        assertThat(savedListing.getValue().getAccessInstructions())
+                .isEqualTo("Use the west entrance.");
         assertThat(savedListing.getValue().isActive()).isTrue();
     }
 
@@ -108,7 +110,7 @@ class ListingServiceTest {
     @Test
     void createRejectsACustomerCaller() {
         assertThatThrownBy(() -> listingService.create(customerCaller,
-                "Kayak", "SPORTS", PRICE, LOCATION, DESCRIPTION))
+                "Kayak", "SPORTS", PRICE, LOCATION, DESCRIPTION, null))
                 .isInstanceOf(ListingAccessDeniedException.class);
 
         verify(listingRepository, never()).save(any(Listing.class));
@@ -129,7 +131,7 @@ class ListingServiceTest {
 
         Listing updated = listingService.update(ownerCaller, 3L,
                 "New kayak", "WATER", PRICE, "Calgary",
-                "An afternoon rental.");
+                "An afternoon rental.", "Use the west entrance.");
 
         assertThat(updated.getTitle()).isEqualTo("New kayak");
         assertThat(updated.getCategory()).isEqualTo("WATER");
@@ -137,6 +139,8 @@ class ListingServiceTest {
         assertThat(updated.getLocation()).isEqualTo("Calgary");
         assertThat(updated.getDescription())
                 .isEqualTo("An afternoon rental.");
+        assertThat(updated.getAccessInstructions())
+                .isEqualTo("Use the west entrance.");
         assertThat(updated.getSupplier()).isSameAs(owner);
     }
 
@@ -152,7 +156,7 @@ class ListingServiceTest {
                 .willReturn(Optional.of(stored));
 
         assertThatThrownBy(() -> listingService.update(otherSupplier, 3L,
-                "Stolen", "SPORTS", PRICE, LOCATION, DESCRIPTION))
+                "Stolen", "SPORTS", PRICE, LOCATION, DESCRIPTION, null))
                 .isInstanceOf(ListingAccessDeniedException.class);
 
         verify(listingRepository, never()).save(any(Listing.class));
@@ -177,6 +181,36 @@ class ListingServiceTest {
         verify(listingRepository).save(stored);
         verify(listingRepository, never()).delete(any(Listing.class));
         verify(listingRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void reactivateSetsActiveTrueAndSavesTheOwnedListing() {
+        Listing stored = TestListings.withId(3L, "Kayak", "SPORTS",
+                PRICE, owner);
+        stored.setActive(false);
+        given(listingRepository.findById(3L))
+                .willReturn(Optional.of(stored));
+        given(listingRepository.save(any(Listing.class)))
+                .willAnswer(call -> call.getArgument(0));
+
+        Listing reactivated = listingService.reactivate(ownerCaller, 3L);
+
+        assertThat(reactivated.isActive()).isTrue();
+        verify(listingRepository).save(stored);
+    }
+
+    @Test
+    void reactivateRejectsADifferentSupplier() {
+        Listing stored = TestListings.withId(3L, "Kayak", "SPORTS",
+                PRICE, owner);
+        stored.setActive(false);
+        given(listingRepository.findById(3L))
+                .willReturn(Optional.of(stored));
+
+        assertThatThrownBy(() -> listingService.reactivate(otherSupplier, 3L))
+                .isInstanceOf(ListingAccessDeniedException.class);
+
+        verify(listingRepository, never()).save(any(Listing.class));
     }
 
     /**
@@ -207,7 +241,7 @@ class ListingServiceTest {
         given(listingRepository.findById(99L)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> listingService.update(ownerCaller, 99L,
-                "Kayak", "SPORTS", PRICE, LOCATION, DESCRIPTION))
+                "Kayak", "SPORTS", PRICE, LOCATION, DESCRIPTION, null))
                 .isInstanceOf(ListingNotFoundException.class);
     }
 

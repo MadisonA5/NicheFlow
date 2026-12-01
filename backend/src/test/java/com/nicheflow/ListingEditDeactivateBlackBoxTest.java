@@ -240,8 +240,50 @@ class ListingEditDeactivateBlackBoxTest {
                 result.getResponse().getStatus() < 500,
                 "second deactivate gave "
                         + result.getResponse().getStatus()));
-
         assertEquals(0, countByKeyword(supplier, title));
+    }
+
+    // =================================================================
+    // REACTIVATE
+    // =================================================================
+
+    @Test
+    void ownerReactivatesAndSearchShowsTheListingAgain() throws Exception {
+        String supplier = login("SUPPLIER");
+        String title = title();
+        long id = createListing(supplier, title, "SPORTS", "10.00");
+        deactivate(supplier, id).andExpect(status().isOk());
+
+        reactivate(supplier, id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true));
+
+        assertEquals(1, countByKeyword(supplier, title));
+    }
+
+    @Test
+    void anotherSupplierCannotReactivateTheListing() throws Exception {
+        String owner = login("SUPPLIER");
+        long id = createListing(owner, title(), "SPORTS", "10.00");
+        deactivate(owner, id).andExpect(status().isOk());
+
+        reactivate(login("SUPPLIER"), id).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void customerCannotReactivateTheListing() throws Exception {
+        String supplier = login("SUPPLIER");
+        long id = createListing(supplier, title(), "SPORTS", "10.00");
+        deactivate(supplier, id).andExpect(status().isOk());
+
+        reactivate(login("CUSTOMER"), id).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void reactivatingMissingOrInvalidIdsIsRejected() throws Exception {
+        String supplier = login("SUPPLIER");
+        reactivate(supplier, MISSING_ID).andExpect(status().isNotFound());
+        reactivate(supplier, 0).andExpect(status().isBadRequest());
     }
 
     /**
@@ -327,6 +369,11 @@ class ListingEditDeactivateBlackBoxTest {
 
     private ResultActions deactivate(String token, long id) throws Exception {
         return mockMvc.perform(post("/api/listings/" + id + "/deactivate")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token)));
+    }
+
+    private ResultActions reactivate(String token, long id) throws Exception {
+        return mockMvc.perform(post("/api/listings/" + id + "/reactivate")
                 .header(HttpHeaders.AUTHORIZATION, bearer(token)));
     }
 

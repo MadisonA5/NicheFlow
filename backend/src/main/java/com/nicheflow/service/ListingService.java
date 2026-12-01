@@ -83,7 +83,7 @@ public class ListingService {
     @Transactional
     public Listing create(AuthenticatedUser caller, String title,
             String category, BigDecimal price, String location,
-            String description) {
+            String description, String accessInstructions) {
         // To reject a customer or admin creating a supplier listing
         requireSupplierRole(caller);
 
@@ -93,6 +93,7 @@ public class ListingService {
         // To persist a new active listing owned by that supplier
         Listing listing = new Listing(title, category, price, location,
                 description, supplier);
+        listing.setAccessInstructions(accessInstructions);
 
         return listingRepository.save(listing);
     }
@@ -116,7 +117,7 @@ public class ListingService {
     @Transactional
     public Listing update(AuthenticatedUser caller, Long listingId,
             String title, String category, BigDecimal price,
-            String location, String description) {
+            String location, String description, String accessInstructions) {
         Listing listing = requireOwnedListing(caller, listingId);
 
         // To replace only the editable fields, never owner or active
@@ -125,6 +126,7 @@ public class ListingService {
         listing.setPrice(price);
         listing.setLocation(location);
         listing.setDescription(description);
+        listing.setAccessInstructions(accessInstructions);
 
         return listingRepository.save(listing);
     }
@@ -145,6 +147,25 @@ public class ListingService {
 
         // To hide the listing without deleting its row
         listing.setActive(false);
+
+        return listingRepository.save(listing);
+    }
+
+    /**
+     * reactivate - This function makes an inactive listing visible again.
+     * Only the listing's own supplier may do this.
+     *
+     * Parameters:
+     * caller - The AuthenticatedUser from the security context
+     * listingId - The listing to offer again
+     *
+     * Return - The listing with active true
+     */
+    @Transactional
+    public Listing reactivate(AuthenticatedUser caller, Long listingId) {
+        Listing listing = requireOwnedListing(caller, listingId);
+
+        listing.setActive(true);
 
         return listingRepository.save(listing);
     }

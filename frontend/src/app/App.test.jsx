@@ -322,6 +322,18 @@ describe('NicheFlow landing page', () => {
                     json: async () => createdListing,
                 })
             }
+            if (url === '/api/listings/14/photos' && options?.method === 'POST') {
+                return Promise.resolve({
+                    ok: true,
+                    json: async () => ({id: 27, url: '/api/listings/14/photos/27'}),
+                })
+            }
+            if (url === '/api/listings/14/photos') {
+                return Promise.resolve({
+                    ok: true,
+                    json: async () => [],
+                })
+            }
             return Promise.resolve({
                 ok: true,
                 json: async () => ({items: []}),
@@ -346,9 +358,15 @@ describe('NicheFlow landing page', () => {
         fireEvent.change(screen.getByRole('textbox', {name: 'Description'}), {
             target: {value: createdListing.description},
         })
+        const photo = new File(['image'], 'workspace.png', {type: 'image/png'})
+        fireEvent.change(screen.getByLabelText(/Listing photos/), {
+            target: {files: [photo]},
+        })
+        expect(screen.getByRole('status')).toHaveTextContent('1 photo selected')
         fireEvent.click(screen.getByRole('button', {name: 'Create listing'}))
 
-        const successMessage = await screen.findByRole('status')
+        const successHeading = await screen.findByRole('heading', {name: 'Listing created'})
+        const successMessage = successHeading.closest('[role="status"]')
         expect(successMessage).toHaveTextContent(/Garden workspace\s+is now active\./)
         expect(successMessage).toHaveTextContent(/Listing ID:\s*14/)
         expect(fetchMock).toHaveBeenCalledWith('/api/listings', {
@@ -363,8 +381,16 @@ describe('NicheFlow landing page', () => {
                 price: 38,
                 location: 'Calgary, AB',
                 description: 'A quiet place to work.',
+                accessInstructions: '',
             }),
         })
+        const photoUpload = fetchMock.mock.calls.find(([url, options]) =>
+            url === '/api/listings/14/photos' && options?.method === 'POST')
+        expect(photoUpload).toBeDefined()
+        expect(photoUpload[1].headers).toEqual({
+            Authorization: 'Bearer supplier.jwt.token',
+        })
+        expect(photoUpload[1].body.get('photo')).toBe(photo)
     })
 
     it('shows a customer their booking history on the account page', async () => {
@@ -405,6 +431,50 @@ describe('NicheFlow landing page', () => {
         expect(fetchMock).toHaveBeenCalledWith('/api/account', {
             headers: {Authorization: 'Bearer customer.jwt.token'},
         })
+    })
+
+    it('shows private access instructions only after opening a confirmed booking', async () => {
+        localStorage.setItem('nicheflow.session', JSON.stringify({
+            token: 'customer.jwt.token',
+            user: {id: 9, email: 'neighbor@example.com', role: 'CUSTOMER'},
+        }))
+        const booking = {
+            id: 31,
+            listingId: 3,
+            listingTitle: 'Garden workspace',
+            location: 'Calgary, AB',
+            price: 38,
+            customerId: 9,
+            status: 'CONFIRMED',
+            startTime: '2026-11-01T15:00:00Z',
+            endTime: '2026-11-02T15:00:00Z',
+        }
+        const fetchMock = vi.fn((url) => Promise.resolve({
+            ok: true,
+            json: async () => {
+                if (url === '/api/account') {
+                    return {listings: [], bookings: [booking]}
+                }
+                if (url === '/api/bookings/31/access-instructions') {
+                    return {accessInstructions: 'Use the side entrance.'}
+                }
+                return {items: []}
+            },
+        }))
+        vi.stubGlobal('fetch', fetchMock)
+        render(<App/>)
+
+        fireEvent.click(await screen.findByRole('link', {name: 'My account'}))
+        fireEvent.click(await screen.findByRole('button', {
+            name: 'View access instructions',
+        }))
+
+        expect(await screen.findByText('Use the side entrance.'))
+            .toBeInTheDocument()
+        expect(fetchMock).toHaveBeenCalledWith(
+            '/api/bookings/31/access-instructions',
+            {headers: {Authorization: 'Bearer customer.jwt.token'}},
+        )
     })
 
     it('shows a supplier their listings and bookings sections', async () => {
@@ -598,9 +668,15 @@ describe('NicheFlow landing page', () => {
             price: 38,
             location: 'Calgary, AB',
             description: 'A quiet place to work.',
+            accessInstructions: 'Use the west entrance.',
             active: true,
         }
-        const updated = {...listing, title: 'Bright garden workspace', price: 42}
+        const updated = {
+            ...listing,
+            title: 'Bright garden workspace',
+            price: 42,
+            accessInstructions: 'Use the side entrance.',
+        }
         const fetchMock = vi.fn((url, options) => {
             if (url === '/api/listings/14' && options?.method === 'PUT') {
                 return Promise.resolve({ok: true, json: async () => updated})
@@ -624,6 +700,9 @@ describe('NicheFlow landing page', () => {
         fireEvent.change(within(form).getByRole('spinbutton', {name: 'Price per day ($)'}), {
             target: {value: String(updated.price)},
         })
+        fireEvent.change(within(form).getByRole('textbox', {
+            name: 'Access instructions for booked customers (optional)',
+        }), {target: {value: updated.accessInstructions}})
         fireEvent.click(within(form).getByRole('button', {name: 'Save changes'}))
 
         expect(await screen.findByRole('heading', {name: updated.title}))
@@ -642,6 +721,7 @@ describe('NicheFlow landing page', () => {
                 price: updated.price,
                 location: listing.location,
                 description: listing.description,
+                accessInstructions: updated.accessInstructions,
             }),
         })
     })
@@ -685,6 +765,48 @@ describe('NicheFlow landing page', () => {
         expect(screen.queryByRole('button', {name: 'Deactivate'}))
             .not.toBeInTheDocument()
         expect(fetchMock).toHaveBeenCalledWith('/api/listings/14/deactivate', {
+            method: 'POST',
+            headers: {Authorization: 'Bearer supplier.jwt.token'},
+        })
+    })
+
+    it('lets the supplier reactivate an inactive listing', async () => {
+        localStorage.setItem('nicheflow.session', JSON.stringify({
+            token: 'supplier.jwt.token',
+            user: {id: 7, email: 'maker@example.com', role: 'SUPPLIER'},
+        }))
+        const listing = {
+            id: 14,
+            title: 'Garden workspace',
+            category: 'Workspace',
+            price: 38,
+            location: 'Calgary, AB',
+            description: 'A quiet place to work.',
+            active: false,
+        }
+        const reactivated = {...listing, active: true}
+        const fetchMock = vi.fn((url) => {
+            if (url === '/api/listings/14/reactivate') {
+                return Promise.resolve({ok: true, json: async () => reactivated})
+            }
+            return Promise.resolve({
+                ok: true,
+                json: async () => (url === '/api/account'
+                    ? {listings: [listing], bookings: []}
+                    : {items: []}),
+            })
+        })
+        vi.stubGlobal('fetch', fetchMock)
+        render(<App/>)
+
+        fireEvent.click(await screen.findByRole('link', {name: 'My account'}))
+        expect(await screen.findByText('Inactive')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', {name: 'Reactivate'}))
+
+        expect(await screen.findByText('Active')).toBeInTheDocument()
+        expect(screen.queryByRole('button', {name: 'Reactivate'}))
+            .not.toBeInTheDocument()
+        expect(fetchMock).toHaveBeenCalledWith('/api/listings/14/reactivate', {
             method: 'POST',
             headers: {Authorization: 'Bearer supplier.jwt.token'},
         })
@@ -788,6 +910,9 @@ describe('NicheFlow landing page', () => {
             active: true,
         }
         const fetchMock = vi.fn((url, options) => {
+            if (url === '/api/listings/14/photos') {
+                return Promise.resolve({ok: true, json: async () => []})
+            }
             if (url === '/api/listings/14/blackouts' && !options) {
                 return Promise.resolve({ok: true, json: async () => []})
             }

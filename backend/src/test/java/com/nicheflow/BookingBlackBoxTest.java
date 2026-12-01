@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -198,6 +199,63 @@ class BookingBlackBoxTest {
         changeStatus(customer, bookingId, "confirm")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
+    }
+
+    @Test
+    void accessInstructionsAreOnlyReturnedToTheConfirmedBookingCustomer()
+            throws Exception {
+        String supplier = login("SUPPLIER");
+        long listingId = createListing(supplier);
+        String instructions = "Use the west entrance; code 2468.";
+        mockMvc.perform(put("/api/listings/" + listingId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(supplier))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"title":"Private access test","category":"Other",\
+                        "price":50.00,"location":"Camrose",\
+                        "description":"Test listing",\
+                        "accessInstructions":"%s"}
+                        """.formatted(instructions)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessInstructions").doesNotExist());
+
+        mockMvc.perform(get("/api/listings/" + listingId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessInstructions").doesNotExist());
+
+        String customer = login("CUSTOMER");
+        long bookingId = createBooking(customer, listingId);
+        mockMvc.perform(get("/api/bookings/{bookingId}/access-instructions",
+                        bookingId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+                .andExpect(status().isBadRequest());
+
+        changeStatus(supplier, bookingId, "accept")
+                .andExpect(status().isOk());
+        changeStatus(customer, bookingId, "confirm")
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/bookings/{bookingId}/access-instructions",
+                        bookingId)
+                .header(HttpHeaders.AUTHORIZATION,
+                        bearer(login("CUSTOMER"))))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/bookings/{bookingId}/access-instructions",
+                        bookingId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(supplier)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/bookings/{bookingId}/access-instructions",
+                        bookingId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessInstructions")
+                        .value(instructions));
+
+        mockMvc.perform(get("/api/account")
+                .header(HttpHeaders.AUTHORIZATION, bearer(supplier)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.listings[0].accessInstructions")
+                        .value(instructions));
     }
 
     /** A different customer cannot confirm someone else's booking. */

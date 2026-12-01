@@ -134,6 +134,15 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/listings").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/listings/*").permitAll()
                 .requestMatchers(HttpMethod.GET,
+                        "/api/listings/*/photos",
+                        "/api/listings/*/photos/*").permitAll()
+                .requestMatchers(HttpMethod.POST,
+                        "/api/listings/*/photos")
+                        .hasRole("SUPPLIER")
+                .requestMatchers(HttpMethod.DELETE,
+                        "/api/listings/*/photos/*")
+                        .hasRole("SUPPLIER")
+                .requestMatchers(HttpMethod.GET,
                         "/api/bookings/availability/*").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/account")
                         .authenticated()
@@ -151,6 +160,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,
                         "/api/listings/*/deactivate")
                         .hasRole("SUPPLIER")
+                .requestMatchers(HttpMethod.POST,
+                        "/api/listings/*/reactivate")
+                        .hasRole("SUPPLIER")
                 // BO-01 blackouts. List is public, same as booking
                 // availability; create/delete stay supplier-owner-only,
                 // enforced again in ListingBlackoutService.
@@ -164,6 +176,9 @@ public class SecurityConfig {
                         .hasRole("SUPPLIER")
                 // BK-01 create. Overlap rejection is in BookingService.
                 .requestMatchers(HttpMethod.POST, "/api/bookings")
+                        .hasRole("CUSTOMER")
+                .requestMatchers(HttpMethod.GET,
+                        "/api/bookings/*/access-instructions")
                         .hasRole("CUSTOMER")
                 // BK-03 confirm. The customer role passes the filter.
                 // Ownership is checked again in BookingService.
