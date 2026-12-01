@@ -73,7 +73,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
      * Parameters:
      * keyword - The already-escaped search fragment, or an empty string
      * location - The already-escaped location fragment, or empty
-     * category - The exact category, or an empty string
+     * category - The category, or an empty string
      * hasMinPrice - Whether to apply the inclusive lower price
      * minPrice - The lower price, or zero when its filter is omitted
      * hasMaxPrice - Whether to apply the inclusive upper price

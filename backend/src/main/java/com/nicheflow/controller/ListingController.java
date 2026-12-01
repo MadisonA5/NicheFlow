@@ -92,7 +92,7 @@ public class ListingController {
      * Parameters:
      * keyword - Search fragment, case-insensitive, or omitted
      * location - Location fragment, case-insensitive, or omitted
-     * category - Category name, matched exactly without case sensitivity
+     * category - Category name, matched without case sensitivity,
      *     or omitted
      * minPrice - Inclusive lower price matching ListingRequest
      *     rules, or omitted

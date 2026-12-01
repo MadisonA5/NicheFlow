@@ -132,7 +132,7 @@ class ListingSearchBlackBoxTest {
         Map<String, String> sortedSearch = new LinkedHashMap<>();
         sortedSearch.put("keyword", marker);
         sortedSearch.put("location", "Calgary");
-        sortedSearch.put("category", "workspace");
+        sortedSearch.put("category", "Workspace");
         sortedSearch.put("sortBy", "price-ascending");
         MvcResult sortedResult = search(token, sortedSearch)
                 .andExpect(status().isOk())
@@ -267,13 +267,13 @@ class ListingSearchBlackBoxTest {
     }
 
     /**
-     * E6-E9 - Category classes: exact, wrong case, padded with
+     * E6-E9 - Category classes: exact, different case, padded with
      * spaces, blank, and a category nobody uses.
      */
     @ParameterizedTest(name = "category=''{0}'' -> {1} match(es)")
     @CsvSource(quoteCharacter = '"', value = {
             "\"SPORTS\",2",        // E6 exact match
-            "\"sports\",0",        // E7 wrong case: match is exact
+            "\"sports\",2",        // E7 case-insensitive match
             "\"  SPORTS  \",2",    // E8 padding trimmed
             "\"  \",3",            // E9 blank: filter skipped
             "\"TOYS\",0",          // E10 unused category
