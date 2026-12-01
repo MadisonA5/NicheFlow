@@ -92,7 +92,7 @@ Protected routes require `Authorization: Bearer <token>`. Listing search and det
 
 Before starting the backend and frontend servers, ensure the postgres database server is on.
 
-Docker command to run postgres from a docker image:
+From PowerShell, create and run the PostgreSQL container the first time:
 
 ```
 docker run --name nicheflow-postgres -p 5432:5432 `
@@ -102,37 +102,117 @@ docker run --name nicheflow-postgres -p 5432:5432 `
   postgres:latest
 ```
 
+For later starts, use the existing container instead of running `docker run`
+again:
+
+```powershell
+docker start nicheflow-postgres
+```
+
+If Docker reports that the container name is already in use, the container
+already exists; start it with the command above. Ensure Docker Desktop is
+running first.
+
+On macOS or Linux, the Docker commands are the same; use a backslash for
+multi-line commands:
+
+```sh
+docker run --name nicheflow-postgres -p 5432:5432 \
+  -e POSTGRES_DB=nicheflow \
+  -e POSTGRES_USER=nicheflow \
+  -e POSTGRES_PASSWORD=nicheflow \
+  postgres:latest
+```
+
+For later starts, run `docker start nicheflow-postgres`.
+
 ## Running the Backend
 
-The springboot backend lives in `backend/`. From the repository root run:
+The Spring Boot backend lives in `backend/`. Start PostgreSQL first, then run
+from the repository root in PowerShell:
 
-```bash
-cd backend
+```powershell
+cd .\backend
 .\mvnw.cmd spring-boot:run
+```
+
+On macOS or Linux, run:
+
+```sh
+cd backend
+./mvnw spring-boot:run
 ```
 
 The backend reads database settings from `NICHEFLOW_DB_URL`, `NICHEFLOW_DB_USERNAME`, and `NICHEFLOW_DB_PASSWORD`. It also reads the JWT signing key from `NICHEFLOW_JWT_SECRET`; set it to a random value of at least 32 bytes outside local development.
 
+If startup fails because of duplicate or stale Flyway migration files in the
+compiled output, clean the backend build and start it again:
+
+```powershell
+cd .\backend
+.\mvnw.cmd clean spring-boot:run
+```
+
+On macOS or Linux, run:
+
+```sh
+cd backend
+./mvnw clean spring-boot:run
+```
+
+Flyway SQL migrations are in `backend/src/main/resources/db/migration/`.
+Migration versions must be unique and sequential; the current schema migrations
+are V1–V9, so add new migrations with the next unused version. Do not change
+migrations that have already been applied to a shared database.
+
 ## Running the Frontend
 
-The React frontend lives in `frontend/`. From the repository root, run:
+The React frontend lives in `frontend/`. In a separate PowerShell terminal,
+from the repository root run:
 
-```bash
+```powershell
+cd .\frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Using `npm.cmd` on Windows avoids PowerShell execution-policy errors that can prevent
+`npm.ps1` from running. The frontend and Spring Boot backend run separately
+during development. The frontend is available at
+`http://127.0.0.1:5173/`; the backend health endpoint is
+`http://127.0.0.1:8080/health`. Run `npm.cmd run build` from `frontend/` to
+create a production build.
+
+On macOS or Linux, run these commands in a separate terminal:
+
+```sh
 cd frontend
 npm ci
 npm run dev
 ```
 
-This starts the frontend development server. Run `npm run build` from `frontend/` to create a production build. The frontend and Spring Boot backend run separately during development.
+Run `npm run build` from `frontend/` to create a production build.
 
 ## Running Tests
 
-```bash
-# Backend
+On Windows PowerShell:
+
+```powershell
 cd backend
 .\mvnw.cmd test
 
-# Frontend
+cd ..\frontend
+npm.cmd test
+npm.cmd run lint
+npm.cmd run build
+```
+
+On macOS or Linux:
+
+```sh
+cd backend
+./mvnw test
+
 cd frontend
 npm test
 npm run lint
