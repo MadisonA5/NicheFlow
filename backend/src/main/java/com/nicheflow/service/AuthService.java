@@ -12,6 +12,7 @@
  */
 package com.nicheflow.service;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -28,6 +29,8 @@ import com.nicheflow.repository.UserRepository;
 
 @Service
 public class AuthService {
+
+    private static final int BCRYPT_MAX_PASSWORD_BYTES = 72;
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -87,6 +90,13 @@ public class AuthService {
      */
     @Transactional(readOnly = true)
     public User authenticate(String email, String rawPassword) {
+        // BCrypt only processes the first 72 UTF-8 bytes; reject longer
+        // inputs so a matching prefix cannot authenticate the account.
+        if (rawPassword.getBytes(StandardCharsets.UTF_8).length
+                > BCRYPT_MAX_PASSWORD_BYTES) {
+            throw new InvalidCredentialsException();
+        }
+
         // To look up the account and accept it only when the hash matches
         return userRepository.findByEmail(normalize(email))
                 .filter(user -> passwordEncoder.matches(rawPassword,
