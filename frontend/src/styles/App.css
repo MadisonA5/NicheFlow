@@ -678,6 +678,10 @@ h2 {
   cursor: not-allowed;
 }
 
+.booking-calendar-clear {
+  margin-bottom: 14px;
+}
+
 .booking-calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));

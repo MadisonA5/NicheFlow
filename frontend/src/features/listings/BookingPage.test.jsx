@@ -17,6 +17,41 @@ vi.mock('../auth/authDataSource', () => ({
 }))
 
 describe('BookingPage', () => {
+    it('clears an accidental check-in and allows a different date', async () => {
+        render(
+            <MemoryRouter initialEntries={['/listings/1/book']}>
+                <Routes>
+                    <Route path="/listings/:listingId/book" element={<BookingPage/>}/>
+                </Routes>
+            </MemoryRouter>,
+        )
+        const days = (await screen.findAllByRole('button', {name: /^\d{4}-\d{2}-\d{2}/}))
+            .filter((button) => !button.disabled)
+        const first = days[0]
+        const second = days[1]
+        expect(screen.getByRole('button', {name: 'Clear dates'})).toBeDisabled()
+        fireEvent.click(first)
+        expect(screen.getByRole('button', {name: 'Clear dates'})).not.toBeDisabled()
+        fireEvent.change(screen.getByLabelText(/^Check-in time/),
+            {target: {value: '10:00'}})
+        fireEvent.change(screen.getByLabelText(/^Check-out time/),
+            {target: {value: '12:00'}})
+
+        fireEvent.click(screen.getByRole('button', {name: 'Clear dates'}))
+        expect(first).toHaveAttribute('aria-pressed', 'false')
+        expect(screen.getByLabelText(/^Check-in time/)).toHaveValue('')
+        expect(screen.getByLabelText(/^Check-out time/)).toHaveValue('')
+        expect(screen.getByLabelText(/^Check-in time/)).toBeDisabled()
+
+        fireEvent.click(second)
+        expect(second).toHaveAttribute('aria-pressed', 'true')
+        expect(first).toHaveAttribute('aria-pressed', 'false')
+        expect(screen.getByLabelText(/^Check-in time/)).not.toBeDisabled()
+        fireEvent.click(second)
+        expect(second).toHaveAttribute('aria-pressed', 'false')
+        expect(screen.getByRole('button', {name: 'Clear dates'})).toBeDisabled()
+    })
+
     it('books a same-day interval at whole-hour times', async () => {
         render(
             <MemoryRouter initialEntries={['/listings/1/book']}>

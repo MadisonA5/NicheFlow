@@ -1714,9 +1714,6 @@ describe('NicheFlow landing page', () => {
         fireEvent.click(screen.getByRole('button', {
             name: formatDate(tomorrow),
         }))
-        fireEvent.click(screen.getByRole('button', {
-            name: formatDate(tomorrow),
-        }))
         fireEvent.change(screen.getByLabelText('Check-in time (UTC)'), {
             target: {value: '09:00'},
         })
@@ -1790,7 +1787,6 @@ describe('NicheFlow landing page', () => {
             name: `${formatDate(tomorrow)}, has unavailable hours`,
         })
         expect(partlyUnavailableDay).toBeEnabled()
-        fireEvent.click(partlyUnavailableDay)
         fireEvent.click(partlyUnavailableDay)
         fireEvent.change(screen.getByLabelText('Check-in time (UTC)'), {
             target: {value: '12:00'},
