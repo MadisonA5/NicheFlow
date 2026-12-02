@@ -147,6 +147,10 @@ function BookingPage() {
     }).format(calendarMonth)
 
     function chooseDate(value) {
+        if (value === checkIn) {
+            clearDates()
+            return
+        }
         setMessage('')
         setTimeError('')
         if (!checkIn || (checkOut && value < checkIn) || value < checkIn) {
@@ -156,6 +160,15 @@ function BookingPage() {
             return
         }
         setCheckOut(value)
+    }
+
+    function clearDates() {
+        setCheckIn('')
+        setCheckOut('')
+        setCheckInTime('')
+        setCheckOutTime('')
+        setMessage('')
+        setTimeError('')
     }
 
     if (isLoading) {
@@ -277,6 +290,12 @@ function BookingPage() {
                                     →
                                 </button>
                             </div>
+                            <button type="button"
+                                className="account-action-button booking-calendar-clear"
+                                disabled={!checkIn || Boolean(booking)}
+                                onClick={clearDates}>
+                                Clear dates
+                            </button>
                             {availabilityLoading ? (
                                 <p role="status">Checking availability…</p>
                             ) : availabilityError ? (
@@ -332,7 +351,7 @@ function BookingPage() {
                                         <p>Check-out <strong>{formatDate(checkOut)}</strong></p>
                                     </div>
                                     <p className="booking-calendar-legend">
-                                        Select a date for a same-day booking, or choose a later check-out date.
+                                        Select a date for a same-day booking, or choose a later check-out date. Click your check-in date again to unselect it.
                                     </p>
                                 </>
                             )}
