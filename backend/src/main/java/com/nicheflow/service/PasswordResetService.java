@@ -65,7 +65,9 @@ public class PasswordResetService {
     @Transactional
     public void requestReset(String email) {
         JavaMailSender mailSender = configuredMailSender();
-        userRepository.findByEmail(normalize(email)).ifPresent(user -> {
+        userRepository.findByEmail(normalize(email))
+                .filter(user -> !user.isDeleted())
+                .ifPresent(user -> {
             tokenRepository.deleteForUserId(user.getId());
 
             String rawToken = generateToken();
@@ -90,11 +92,12 @@ public class PasswordResetService {
                         hashToken(rawToken), now)
                 .orElseThrow(InvalidPasswordResetTokenException::new);
 
-        if (tokenRepository.consumeIfValid(resetToken.getId(), now) != 1) {
+        User user = resetToken.getUser();
+        if (user.isDeleted()
+                || tokenRepository.consumeIfValid(resetToken.getId(), now) != 1) {
             throw new InvalidPasswordResetTokenException();
         }
 
-        User user = resetToken.getUser();
         user.setPasswordHash(passwordEncoder.encode(rawPassword));
         userRepository.save(user);
     }

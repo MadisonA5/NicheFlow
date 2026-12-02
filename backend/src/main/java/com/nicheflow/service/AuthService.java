@@ -101,6 +101,7 @@ public class AuthService {
 
         // To look up the account and accept it only when the hash matches
         return userRepository.findByEmail(normalize(email))
+                .filter(user -> !user.isDeleted())
                 .filter(user -> passwordEncoder.matches(rawPassword,
                         user.getPasswordHash()))
                 .orElseThrow(InvalidCredentialsException::new);

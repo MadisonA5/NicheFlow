@@ -13,6 +13,7 @@ package com.nicheflow.controller;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -49,6 +51,7 @@ import com.nicheflow.repository.UserRepository;
 import com.nicheflow.security.AuthenticatedUser;
 import com.nicheflow.service.JwtService;
 import com.nicheflow.service.ListingService;
+import com.nicheflow.service.AdminService;
 
 @WebMvcTest(AdminController.class)
 @Import(SecurityConfig.class)
@@ -70,6 +73,9 @@ class AdminControllerTest {
     private BookingRepository bookingRepository;
 
     @MockitoBean
+    private AdminService adminService;
+
+    @MockitoBean
     private JwtService jwtService;
 
     /**
@@ -83,12 +89,13 @@ class AdminControllerTest {
         Pageable firstPage = ListingService.toPageable(null, null);
         User stored = TestUsers.withId(9L, "bob@example.com",
                 PASSWORD_HASH, Role.CUSTOMER);
-        given(userRepository.findAll(firstPage)).willReturn(
+        given(userRepository.findAllByDeletedFalse(firstPage)).willReturn(
                 new PageImpl<>(List.of(stored), firstPage, 1));
 
         getWithToken("/api/admin/users", "admin-token")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].id").value(9))
+                .andExpect(jsonPath("$.items[0].name").value("Test User"))
                 .andExpect(jsonPath("$.items[0].email")
                         .value("bob@example.com"))
                 .andExpect(jsonPath("$.items[0].role").value("CUSTOMER"))
@@ -100,6 +107,28 @@ class AdminControllerTest {
                         not(containsString("passwordHash"))))
                 .andExpect(content().string(
                         not(containsString(PASSWORD_HASH))));
+    }
+
+    @Test
+    void adminCanDeleteAccount() throws Exception {
+        stubRole("admin-token", Role.ADMIN);
+
+        mockMvc.perform(delete("/api/admin/users/9")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer admin-token"))
+                .andExpect(status().isNoContent());
+
+        verify(adminService).deleteUser(9L);
+    }
+
+    @Test
+    void customerCannotDeleteAccounts() throws Exception {
+        stubRole("customer-token", Role.CUSTOMER);
+
+        mockMvc.perform(delete("/api/admin/users/9")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer customer-token"))
+                .andExpect(status().isForbidden());
+
+        verify(adminService, never()).deleteUser(9L);
     }
 
     /**
@@ -217,6 +246,8 @@ class AdminControllerTest {
     private void stubRole(String token, Role role) {
         given(jwtService.parse(token)).willReturn(
                 new AuthenticatedUser(1L, "ada@example.com", role));
+        given(userRepository.findById(1L)).willReturn(Optional.of(
+                TestUsers.withId(1L, "ada@example.com", PASSWORD_HASH, role)));
     }
 
     /**

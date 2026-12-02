@@ -15,7 +15,9 @@ package com.nicheflow.security;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -23,6 +25,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.nicheflow.service.JwtService;
+import com.nicheflow.model.User;
+import com.nicheflow.repository.UserRepository;
 
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -35,6 +39,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtService jwtService;
+    private final ObjectProvider<UserRepository> userRepositoryProvider;
 
     /**
      * JwtAuthenticationFilter - This function stores the JWT service
@@ -43,8 +48,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
      * Parameters:
      * jwtService - The service that parses and verifies tokens
      */
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService,
+            ObjectProvider<UserRepository> userRepositoryProvider) {
         this.jwtService = jwtService;
+        this.userRepositoryProvider = userRepositoryProvider;
     }
 
     /**
@@ -97,12 +104,28 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             // To copy a verified token into the security context
             AuthenticatedUser caller = jwtService.parse(token);
+            if (!isCurrentAccount(caller)) {
+                SecurityContextHolder.clearContext();
+                return;
+            }
             SecurityContextHolder.getContext()
                     .setAuthentication(buildAuthentication(caller));
         } catch (JwtException | IllegalArgumentException invalidToken) {
             // To leave the context empty so the entry point returns 401
             SecurityContextHolder.clearContext();
         }
+    }
+
+    private boolean isCurrentAccount(AuthenticatedUser caller) {
+        UserRepository userRepository = userRepositoryProvider.getIfAvailable();
+        if (userRepository == null) {
+            return true;
+        }
+
+        Optional<User> account = userRepository.findById(caller.id());
+        return account.filter(user -> !user.isDeleted())
+                .filter(user -> user.getRole() == caller.role())
+                .isPresent();
     }
 
     /**

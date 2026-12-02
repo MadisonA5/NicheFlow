@@ -9,6 +9,8 @@ package com.nicheflow.repository;
 
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.nicheflow.model.User;
@@ -35,4 +37,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * Return - True when a row with that email already exists
      */
     boolean existsByEmail(String email);
+
+    Page<User> findAllByDeletedFalse(Pageable pageable);
 }

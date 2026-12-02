@@ -10,6 +10,10 @@
 package com.nicheflow.controller;
 
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,6 +27,7 @@ import com.nicheflow.model.User;
 import com.nicheflow.repository.BookingRepository;
 import com.nicheflow.repository.UserRepository;
 import com.nicheflow.service.ListingService;
+import com.nicheflow.service.AdminService;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -30,6 +35,7 @@ public class AdminController {
 
     private final UserRepository userRepository;
     private final BookingRepository bookingRepository;
+    private final AdminService adminService;
 
     /**
      * AdminController - This function stores the repositories Spring
@@ -40,9 +46,10 @@ public class AdminController {
      * bookingRepository - The bookings table access point
      */
     public AdminController(UserRepository userRepository,
-            BookingRepository bookingRepository) {
+            BookingRepository bookingRepository, AdminService adminService) {
         this.userRepository = userRepository;
         this.bookingRepository = bookingRepository;
+        this.adminService = adminService;
     }
 
     /**
@@ -62,7 +69,7 @@ public class AdminController {
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
         // To load one page with the same limits as listing search
-        Page<User> result = userRepository.findAll(
+        Page<User> result = userRepository.findAllByDeletedFalse(
                 ListingService.toPageable(page, size));
 
         return AdminUserPageResponse.from(result);
@@ -89,5 +96,11 @@ public class AdminController {
                 ListingService.toPageable(page, size));
 
         return AdminBookingPageResponse.from(result);
+    }
+
+    @DeleteMapping("/users/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteUser(@PathVariable Long userId) {
+        adminService.deleteUser(userId);
     }
 }

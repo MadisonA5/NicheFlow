@@ -17,6 +17,7 @@
  */
 package com.nicheflow.config;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,6 +33,7 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import com.nicheflow.security.JwtAuthenticationFilter;
+import com.nicheflow.repository.UserRepository;
 import com.nicheflow.service.JwtService;
 
 @Configuration
@@ -64,7 +66,9 @@ public class SecurityConfig {
      */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
-            JwtService jwtService) throws Exception {
+            JwtService jwtService,
+            ObjectProvider<UserRepository> userRepositoryProvider)
+            throws Exception {
         // To turn off cookie CSRF and browser login for a JWT API
         disableBrowserAuthDefaults(http);
 
@@ -76,7 +80,8 @@ public class SecurityConfig {
         authorizeHttpRequests(http);
 
         // To check the Bearer token before the username/password filter
-        http.addFilterBefore(new JwtAuthenticationFilter(jwtService),
+        http.addFilterBefore(new JwtAuthenticationFilter(jwtService,
+                userRepositoryProvider),
                 UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
@@ -149,6 +154,8 @@ public class SecurityConfig {
                 // ADM-01 gate. GET /api/admin/** is the real admin
                 // console, and it stays ADMIN-only.
                 .requestMatchers(HttpMethod.GET, "/api/admin/**")
+                        .hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/admin/**")
                         .hasRole("ADMIN")
                 // LST-01 writes: role gate uses the same JWT ROLE_
                 // the filter already set. Ownership still uses

@@ -38,6 +38,9 @@ public class User {
     @Column(nullable = false, length = 20)
     private Role role;
 
+    @Column(nullable = false)
+    private boolean deleted;
+
     /**
      * User - This function gives JPA a no-argument constructor so it can
      * load rows into empty instances.
@@ -139,5 +142,16 @@ public class User {
     public void setRole(Role role) {
         // To replace the stored role after a later update
         this.role = role;
+    }
+
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public void anonymize() {
+        this.name = "Deleted user";
+        this.email = "deleted-" + id + "@deleted.nicheflow.invalid";
+        this.passwordHash = "!deleted-account-" + id;
+        this.deleted = true;
     }
 }
