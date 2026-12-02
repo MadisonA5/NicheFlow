@@ -11,7 +11,7 @@ describe('booking data source', () => {
         localStorage.clear()
     })
 
-    it('creates a pending booking with the customer bearer token and UTC dates', async () => {
+    it('creates a pending booking using listing-local check-in and check-out times', async () => {
         localStorage.setItem('nicheflow.session', JSON.stringify({
             token: 'signed.jwt.token',
             user: {id: 9, role: 'CUSTOMER'},
@@ -31,8 +31,8 @@ describe('booking data source', () => {
 
         await expect(createBooking({
             listingId: '3',
-            checkIn: '2026-11-01',
-            checkOut: '2026-11-03',
+            localStartTime: '2026-11-01T09:00',
+            localEndTime: '2026-11-01T12:00',
         })).resolves.toEqual(booking)
 
         expect(fetchMock).toHaveBeenCalledWith('/api/bookings', {
@@ -43,8 +43,8 @@ describe('booking data source', () => {
             },
             body: JSON.stringify({
                 listingId: 3,
-                startTime: '2026-11-01T00:00:00Z',
-                endTime: '2026-11-03T00:00:00Z',
+                localStartTime: '2026-11-01T09:00',
+                localEndTime: '2026-11-01T12:00',
             }),
         })
     })
@@ -87,8 +87,8 @@ describe('booking data source', () => {
 
         await expect(createBooking({
             listingId: 3,
-            checkIn: '2026-11-01',
-            checkOut: '2026-11-03',
+            localStartTime: '2026-11-01T09:00',
+            localEndTime: '2026-11-01T10:00',
         })).rejects.toThrow('The requested dates are already booked')
     })
 
@@ -117,8 +117,8 @@ describe('booking data source', () => {
 
         await expect(createBooking({
             listingId: 3,
-            checkIn: '2026-11-01',
-            checkOut: '2026-11-03',
+            localStartTime: '2026-11-01T09:00',
+            localEndTime: '2026-11-01T10:00',
         })).rejects.toThrow('Sign in with a customer account')
         expect(fetchMock).not.toHaveBeenCalled()
     })

@@ -32,5 +32,13 @@ public record ListingRequest(
 
         @NotBlank @Size(max = 2000) String description,
 
-        @Size(max = 1000) String accessInstructions) {
+        @Size(max = 1000) String accessInstructions,
+
+        @Size(max = 64) String timeZone) {
+
+    public ListingRequest(String title, String category, BigDecimal price,
+            String location, String description, String accessInstructions) {
+        this(title, category, price, location, description,
+                accessInstructions, "UTC");
+    }
 }

@@ -202,7 +202,7 @@ describe('NicheFlow landing page', () => {
         expect(screen.getByText('Page 2 of 2')).toBeInTheDocument()
 
         fireEvent.change(screen.getByRole('spinbutton', {
-            name: 'Minimum price per day',
+            name: 'Minimum price per hour',
         }), {target: {value: '10'}})
         expect(await screen.findAllByRole('article')).toHaveLength(20)
         expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
@@ -248,7 +248,7 @@ describe('NicheFlow landing page', () => {
         fireEvent.change(screen.getByRole('combobox', {name: 'Category'}), {
             target: {value: 'Outdoor'},
         })
-        fireEvent.change(screen.getByRole('spinbutton', {name: 'Maximum price per day'}), {
+        fireEvent.change(screen.getByRole('spinbutton', {name: 'Maximum price per hour'}), {
             target: {value: '30'},
         })
 
@@ -261,7 +261,7 @@ describe('NicheFlow landing page', () => {
         render(<App/>)
 
         fireEvent.change(screen.getByRole('spinbutton', {
-            name: 'Minimum price per day',
+            name: 'Minimum price per hour',
         }), {target: {value: '38'}})
 
         expect(await screen.findAllByRole('article')).toHaveLength(2)
@@ -424,7 +424,7 @@ describe('NicheFlow landing page', () => {
         fireEvent.change(screen.getByRole('combobox', {name: 'Category'}), {
             target: {value: createdListing.category},
         })
-        fireEvent.change(screen.getByRole('spinbutton', {name: 'Price per day ($)'}), {
+        fireEvent.change(screen.getByRole('spinbutton', {name: 'Price per hour ($)'}), {
             target: {value: String(createdListing.price)},
         })
         fireEvent.change(screen.getByRole('textbox', {name: 'Location'}), {
@@ -457,6 +457,7 @@ describe('NicheFlow landing page', () => {
                 location: 'Calgary, AB',
                 description: 'A quiet place to work.',
                 accessInstructions: '',
+                timeZone: 'UTC',
             }),
         })
         const photoUpload = fetchMock.mock.calls.find(([url, options]) =>
@@ -484,6 +485,8 @@ describe('NicheFlow landing page', () => {
                         listingTitle: 'Garden workspace',
                         location: 'Calgary, AB',
                         price: 38,
+                        pricePerHour: 38,
+                        totalPrice: 76,
                         customerId: 9,
                         status: 'PENDING',
                         startTime: '2026-11-01T15:00:00Z',
@@ -502,6 +505,7 @@ describe('NicheFlow landing page', () => {
         expect(screen.getByRole('heading', {name: 'My bookings'})).toBeInTheDocument()
         expect(screen.getByRole('heading', {name: 'Garden workspace'}))
             .toBeInTheDocument()
+        expect(screen.getByText('Booking total: $76.00')).toBeInTheDocument()
         expect(screen.getByText('pending')).toBeInTheDocument()
         expect(fetchMock).toHaveBeenCalledWith('/api/account', {
             headers: {Authorization: 'Bearer customer.jwt.token'},
@@ -596,6 +600,8 @@ describe('NicheFlow landing page', () => {
             listingTitle: 'Garden workspace',
             location: 'Calgary, AB',
             price: 38,
+            pricePerHour: 38,
+            totalPrice: 76,
             status: 'PENDING',
             startTime: '2026-11-01T00:00:00Z',
             endTime: '2026-11-03T00:00:00Z',
@@ -638,6 +644,8 @@ describe('NicheFlow landing page', () => {
             listingTitle: 'Garden workspace',
             location: 'Calgary, AB',
             price: 38,
+            pricePerHour: 38,
+            totalPrice: 76,
             status: 'PENDING',
             startTime: '2026-11-01T00:00:00Z',
             endTime: '2026-11-03T00:00:00Z',
@@ -722,27 +730,40 @@ describe('NicheFlow landing page', () => {
             listingTitle: 'Garden workspace',
             location: 'Calgary, AB',
             price: 38,
+            pricePerHour: 38,
+            totalPrice: 76,
             status: 'PENDING',
             startTime: '2026-11-01T00:00:00Z',
             endTime: '2026-11-03T00:00:00Z',
             customerAverageRating: 4.5,
             customerReviewCount: 2,
             customerName: 'Bob Smith',
+            callerCustomerAverageRating: 5,
+            callerCustomerReviewCount: 1,
+        }
+        const secondBooking = {
+            ...booking,
+            id: 12,
+            startTime: '2026-11-04T00:00:00Z',
+            endTime: '2026-11-06T00:00:00Z',
         }
         vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve({
             ok: true,
             json: async () => (url === '/api/account'
-                ? {listings: [], bookings: [booking]}
+                ? {listings: [], bookings: [booking, secondBooking]}
                 : listingPage([])),
         })))
         render(<App/>)
 
         fireEvent.click(await screen.findByRole('link', {name: 'My account'}))
 
-        expect(await screen.findByText('★ 4.5 (2 reviews from other suppliers)'))
-            .toBeInTheDocument()
+        expect(await screen.findAllByText('★ 4.5 (2 reviews from other suppliers)'))
+            .toHaveLength(2)
+        expect(await screen.findAllByText('Your ratings: ★ 5.0/5 (1 review)'))
+            .toHaveLength(2)
         expect(screen.getByText(/Booking #\s*11\s*· Bob Smith/))
             .toBeInTheDocument()
+        expect(screen.getAllByText('Booking total: $76.00')).toHaveLength(2)
         expect(screen.queryByText('Customer #9')).not.toBeInTheDocument()
     })
 
@@ -773,7 +794,7 @@ describe('NicheFlow landing page', () => {
 
         fireEvent.click(await screen.findByRole('link', {name: 'My account'}))
 
-        expect(await screen.findByText('No supplier reviews of this customer yet'))
+        expect(await screen.findByText('No reviews from other suppliers yet'))
             .toBeInTheDocument()
     })
 
@@ -818,7 +839,7 @@ describe('NicheFlow landing page', () => {
         fireEvent.change(within(form).getByRole('textbox', {name: 'Listing title'}), {
             target: {value: updated.title},
         })
-        fireEvent.change(within(form).getByRole('spinbutton', {name: 'Price per day ($)'}), {
+        fireEvent.change(within(form).getByRole('spinbutton', {name: 'Price per hour ($)'}), {
             target: {value: String(updated.price)},
         })
         fireEvent.change(within(form).getByRole('textbox', {
@@ -829,7 +850,7 @@ describe('NicheFlow landing page', () => {
         expect(await screen.findByRole('heading', {name: updated.title}))
             .toBeInTheDocument()
         expect(screen.getByRole('heading', {name: updated.title})
-            .closest('article')).toHaveTextContent(/\$42\s*\/ day/)
+            .closest('article'))            .toHaveTextContent(/\$42\s*\/ hour/)
         expect(fetchMock).toHaveBeenCalledWith('/api/listings/14', {
             method: 'PUT',
             headers: {
@@ -843,6 +864,7 @@ describe('NicheFlow landing page', () => {
                 location: listing.location,
                 description: listing.description,
                 accessInstructions: updated.accessInstructions,
+                timeZone: 'UTC',
             }),
         })
     })
@@ -1495,12 +1517,12 @@ describe('NicheFlow landing page', () => {
             screen.getByText(/A bright, peaceful workspace tucked beside a sunny neighborhood garden/),
         ).toBeInTheDocument()
 
-        fireEvent.click(screen.getByRole('link', {name: 'Check dates'}))
+        fireEvent.click(screen.getByRole('link', {name: 'Check available hours'}))
 
         expect(
             await screen.findByRole('heading', {name: 'Request a booking'}),
         ).toBeInTheDocument()
-        expect(screen.getByText('$38 × — days')).toBeInTheDocument()
+        expect(screen.getByText('$38 × — hours')).toBeInTheDocument()
         expect(
             screen.getByText(/Sign in with a customer account to request this booking/),
         ).toBeInTheDocument()
@@ -1667,13 +1689,11 @@ describe('NicheFlow landing page', () => {
         vi.stubGlobal('fetch', fetchMock)
         render(<App/>)
         fireEvent.click(await screen.findByRole('link', {name: 'Sunny garden studio'}))
-        fireEvent.click(await screen.findByRole('link', {name: 'Check dates'}))
+        fireEvent.click(await screen.findByRole('link', {name: 'Check available hours'}))
         await screen.findByRole('heading', {name: 'Request a booking'})
 
         const tomorrow = new Date()
         tomorrow.setDate(tomorrow.getDate() + 1)
-        const checkout = new Date(tomorrow)
-        checkout.setDate(checkout.getDate() + 2)
         const formatDate = (date) =>
             `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
@@ -1694,20 +1714,21 @@ describe('NicheFlow landing page', () => {
         fireEvent.click(screen.getByRole('button', {
             name: formatDate(tomorrow),
         }))
-
-        const monthsToCheckout =
-            (checkout.getFullYear() - tomorrow.getFullYear()) * 12 +
-            (checkout.getMonth() - tomorrow.getMonth())
-        for (let month = 0; month < monthsToCheckout; month += 1) {
-            fireEvent.click(screen.getByRole('button', {name: 'Next month'}))
-        }
         fireEvent.click(screen.getByRole('button', {
-            name: formatDate(checkout),
+            name: formatDate(tomorrow),
         }))
+        fireEvent.change(screen.getByLabelText('Check-in time (UTC)'), {
+            target: {value: '09:00'},
+        })
+        fireEvent.change(screen.getByLabelText('Check-out time (UTC)'), {
+            target: {value: '11:00'},
+        })
 
-        expect(screen.getByText('$38 × 2 days')).toBeInTheDocument()
+        expect(screen.getByLabelText('Check-in time (UTC)')).toHaveValue('09:00')
+        expect(screen.getByLabelText('Check-out time (UTC)')).toHaveValue('11:00')
+        expect(screen.getByText('$38 × 2 hours')).toBeInTheDocument()
         expect(
-            within(screen.getByLabelText('Booking estimate')).getAllByText('$76'),
+            within(screen.getByLabelText('Booking estimate')).getAllByText('$76.00'),
         ).toHaveLength(2)
 
         fireEvent.click(screen.getByRole('button', {name: 'Request booking'}))
@@ -1721,36 +1742,34 @@ describe('NicheFlow landing page', () => {
             }),
             body: JSON.stringify({
                 listingId: listings[0].id,
-                startTime: `${formatDate(tomorrow)}T00:00:00Z`,
-                endTime: `${formatDate(checkout)}T00:00:00Z`,
+                localStartTime: `${formatDate(tomorrow)}T09:00`,
+                localEndTime: `${formatDate(tomorrow)}T11:00`,
             }),
         }))
     })
 
-    it('marks reserved booking dates unavailable while leaving the checkout boundary open', async () => {
+    it('allows same-day hourly bookings outside existing unavailable hours', async () => {
         localStorage.setItem('nicheflow.session', JSON.stringify({
             token: 'signed.jwt.token',
             user: {id: 9, email: 'neighbor@example.com', role: 'CUSTOMER'},
         }))
         const tomorrow = new Date()
         tomorrow.setDate(tomorrow.getDate() + 1)
-        const checkoutBoundary = new Date(tomorrow)
-        checkoutBoundary.setDate(checkoutBoundary.getDate() + 2)
         const formatDate = (date) =>
             `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
         const fetchMock = vi.fn((url) => singleListingResponse(url) ?? Promise.resolve({
             ok: true,
             json: async () => url.startsWith('/api/bookings/availability/')
                 ? [{
-                    startTime: `${formatDate(tomorrow)}T00:00:00Z`,
-                    endTime: `${formatDate(checkoutBoundary)}T00:00:00Z`,
+                    startTime: `${formatDate(tomorrow)}T09:00:00Z`,
+                    endTime: `${formatDate(tomorrow)}T11:00:00Z`,
                 }]
                 : listingPage(listings.map((listing) => ({...listing, active: true}))),
         }))
         vi.stubGlobal('fetch', fetchMock)
         render(<App/>)
         fireEvent.click(await screen.findByRole('link', {name: 'Sunny garden studio'}))
-        fireEvent.click(await screen.findByRole('link', {name: 'Check dates'}))
+        fireEvent.click(await screen.findByRole('link', {name: 'Check available hours'}))
 
         // The calendar opens on the current month; advance to whatever
         // month each date falls in, so this test keeps passing across a
@@ -1767,29 +1786,27 @@ describe('NicheFlow landing page', () => {
             fireEvent.click(screen.getByRole('button', {name: 'Next month'}))
         }
 
-        const unavailableDay = screen.getByRole('button', {
-            name: `${formatDate(tomorrow)}, unavailable`,
+        const partlyUnavailableDay = screen.getByRole('button', {
+            name: `${formatDate(tomorrow)}, has unavailable hours`,
         })
-        expect(unavailableDay).toBeDisabled()
-
-        const monthsToBoundary =
-            (checkoutBoundary.getFullYear() - tomorrow.getFullYear()) * 12 +
-            (checkoutBoundary.getMonth() - tomorrow.getMonth())
-        for (let month = 0; month < monthsToBoundary; month += 1) {
-            fireEvent.click(screen.getByRole('button', {name: 'Next month'}))
-        }
-
-        const boundaryDay = screen.getByRole('button', {
-            name: formatDate(checkoutBoundary),
+        expect(partlyUnavailableDay).toBeEnabled()
+        fireEvent.click(partlyUnavailableDay)
+        fireEvent.click(partlyUnavailableDay)
+        fireEvent.change(screen.getByLabelText('Check-in time (UTC)'), {
+            target: {value: '12:00'},
         })
-        expect(boundaryDay).toBeEnabled()
-        fireEvent.click(boundaryDay)
-        const displayDate = new Intl.DateTimeFormat(undefined, {
-            dateStyle: 'medium',
-            timeZone: 'UTC',
-        }).format(new Date(`${formatDate(checkoutBoundary)}T00:00:00Z`))
-        expect(screen.getByText(displayDate, {
-            selector: 'strong',
-        })).toBeInTheDocument()
+        fireEvent.change(screen.getByLabelText('Check-out time (UTC)'), {
+            target: {value: '13:00'},
+        })
+        expect(screen.getByRole('button', {name: 'Request booking'}))
+            .toBeEnabled()
+
+        fireEvent.change(screen.getByLabelText('Check-in time (UTC)'), {
+            target: {value: '10:00'},
+        })
+        expect(screen.getByText('Your selected time overlaps an unavailable period.'))
+            .toBeInTheDocument()
+        expect(screen.getByRole('button', {name: 'Request booking'}))
+            .toBeDisabled()
     })
 })

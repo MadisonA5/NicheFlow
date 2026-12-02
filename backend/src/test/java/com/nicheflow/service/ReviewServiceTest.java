@@ -49,6 +49,7 @@ import com.nicheflow.model.Role;
 import com.nicheflow.model.User;
 import com.nicheflow.repository.BookingRepository;
 import com.nicheflow.repository.ReviewRepository;
+import com.nicheflow.repository.ReviewRepository.UserRatingSummary;
 import com.nicheflow.security.AuthenticatedUser;
 
 @ExtendWith(MockitoExtension.class)
@@ -308,6 +309,41 @@ class ReviewServiceTest {
 
         verify(reviewRepository, never())
                 .findReviewedBookingIds(any(), any());
+    }
+
+    @Test
+    void callerCustomerRatingSummariesReturnsCallersAverageByCustomer() {
+        UserRatingSummary summary = new UserRatingSummary() {
+            @Override
+            public Long getUserId() {
+                return 9L;
+            }
+
+            @Override
+            public Double getAverageRating() {
+                return 4.5;
+            }
+
+            @Override
+            public Long getReviewCount() {
+                return 2L;
+            }
+        };
+        given(reviewRepository.summarizeByRevieweeIdsAndReviewerId(
+                List.of(9L), 7L)).willReturn(List.of(summary));
+
+        assertThat(reviewService.callerCustomerRatingSummaries(
+                List.of(9L), 7L))
+                .containsEntry(9L, summary);
+    }
+
+    @Test
+    void callerCustomerRatingSummariesSkipsQueryForNoCustomers() {
+        assertThat(reviewService.callerCustomerRatingSummaries(List.of(), 7L))
+                .isEmpty();
+
+        verify(reviewRepository, never())
+                .summarizeByRevieweeIdsAndReviewerId(any(), any());
     }
 
     /**

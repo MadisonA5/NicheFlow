@@ -1,10 +1,7 @@
 /**
- * This program is the BK-03/BK-04 regression test for bookings longer
- * than one day. The listing price is a price per day (the listing
- * card, the create form and the booking page all say "/ day", and the
- * booking page estimates price times days). A five-day booking of a
- * 50.00 listing must be charged the five days, 250.00, on confirm,
- * and refund all of it when cancelled more than 24 hours ahead.
+ * This program verifies hourly booking totals for bookings longer
+ * than one day. A 50.00 hourly listing booked for five days must
+ * snapshot and charge 6,000.00 on confirmation.
  *
  * File:   MultiDayBookingRefundRegressionTest.java
  * Course: AUCSC 325
@@ -48,13 +45,13 @@ class MultiDayBookingRefundRegressionTest {
     private MockStripePaymentClient paymentClient;
 
     /**
-     * fiveDayBookingIsChargedAndRefundedForFiveDays - This function
-     * books a 50.00-per-day listing for five days, 40 days ahead,
-     * confirms and expects a 250.00 charge, then cancels and expects
-     * 250.00 back.
+     * fiveDayBookingIsChargedAndRefundedUsingItsHourlyTotal - This
+     * function verifies a five-day booking's saved hourly total is
+     * charged and refunded.
      */
     @Test
-    void fiveDayBookingIsChargedAndRefundedForFiveDays() throws Exception {
+    void fiveDayBookingIsChargedAndRefundedUsingItsHourlyTotal()
+            throws Exception {
         String supplier = login("SUPPLIER");
         String customer = login("CUSTOMER");
         long listingId = createListing(supplier, "50.00");
@@ -69,13 +66,13 @@ class MultiDayBookingRefundRegressionTest {
                 .andExpect(status().isOk());
 
         assertThat(paymentClient.chargeFor("booking-" + bookingId
-                + "-confirm").amount()).isEqualByComparingTo("250.00");
+                + "-confirm").amount()).isEqualByComparingTo("6000.00");
 
         mockMvc.perform(put("/api/bookings/" + bookingId + "/cancel")
                 .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"))
-                .andExpect(jsonPath("$.refundAmount").value(250.00));
+                .andExpect(jsonPath("$.refundAmount").value(6000.00));
     }
 
     private String login(String role) throws Exception {

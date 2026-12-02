@@ -1,4 +1,4 @@
-import {getSession} from '../auth/authDataSource'
+import {getSession, rejectIfUnauthorized} from '../auth/authDataSource'
 
 export async function createListing(listing) {
     const session = getSession()
@@ -17,6 +17,7 @@ export async function createListing(listing) {
             price: Number(listing.price),
         }),
     })
+    rejectIfUnauthorized(response)
     const payload = await response.json().catch(() => null)
 
     if (!response.ok) {

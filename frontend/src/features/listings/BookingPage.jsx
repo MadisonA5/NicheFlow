@@ -1,48 +1,44 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useMemo, useState} from 'react'
 import {Link, useParams} from 'react-router-dom'
 import {getSession} from '../auth/authDataSource'
 import {createBooking, getUnavailablePeriods} from './bookingsDataSource'
+import {
+    formatDateTime,
+    localDateTimeToInstant,
+    todayInTimeZone,
+} from './listingTime'
 import useListing from './useListing'
 
-function getToday() {
-    const today = new Date()
-    const offset = today.getTimezoneOffset()
-    return new Date(today.getTime() - offset * 60 * 1000)
-        .toISOString()
-        .slice(0, 10)
+function getHours(start, end, timeZone) {
+    if (!start || !end) return 0
+    try {
+        const startInstant = localDateTimeToInstant(start, timeZone)
+        const endInstant = localDateTimeToInstant(end, timeZone)
+        return Math.max(0, Math.ceil(
+            (endInstant.getTime() - startInstant.getTime()) / 3_600_000,
+        ))
+    } catch {
+        return 0
+    }
 }
 
-function getRentalDays(checkIn, checkOut) {
-    if (!checkIn || !checkOut) return 0
-    const start = Date.parse(`${checkIn}T00:00:00Z`)
-    const end = Date.parse(`${checkOut}T00:00:00Z`)
-    return Math.max(0, Math.round((end - start) / 86_400_000))
+function overlapsUnavailablePeriod(start, end, timeZone, periods) {
+    if (!start || !end) return false
+    try {
+        const startInstant = localDateTimeToInstant(start, timeZone).getTime()
+        const endInstant = localDateTimeToInstant(end, timeZone).getTime()
+        if (endInstant <= startInstant) return false
+        return periods.some((period) =>
+            startInstant < Date.parse(period.endTime)
+            && Date.parse(period.startTime) < endInstant)
+    } catch {
+        return false
+    }
 }
 
 function dateKey(date) {
-    const year = date.getFullYear()
-    const month = String(date.getMonth() + 1).padStart(2, '0')
-    const day = String(date.getDate()).padStart(2, '0')
-    return `${year}-${month}-${day}`
-}
-
-function addOneDay(value) {
-    return new Date(Date.parse(`${value}T00:00:00Z`) + 86_400_000)
-        .toISOString()
-        .slice(0, 10)
-}
-
-function overlapsUnavailablePeriod(start, end, periods) {
-    if (!start || !end || start >= end) return false
-    return periods.some((period) => {
-        const bookedStart = period.startTime.slice(0, 10)
-        const bookedEnd = period.endTime.slice(0, 10)
-        return start < bookedEnd && bookedStart < end
-    })
-}
-
-function isUnavailableDate(value, periods) {
-    return overlapsUnavailablePeriod(value, addOneDay(value), periods)
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+        + `-${String(date.getDate()).padStart(2, '0')}`
 }
 
 function formatDate(value) {
@@ -58,6 +54,8 @@ function BookingPage() {
     const {listing, isLoading, loadError} = useListing(listingId)
     const [checkIn, setCheckIn] = useState('')
     const [checkOut, setCheckOut] = useState('')
+    const [checkInTime, setCheckInTime] = useState('')
+    const [checkOutTime, setCheckOutTime] = useState('')
     const [availabilityResult, setAvailabilityResult] = useState(null)
     const [calendarMonth, setCalendarMonth] = useState(() => {
         const today = new Date()
@@ -66,13 +64,21 @@ function BookingPage() {
     const [message, setMessage] = useState('')
     const [booking, setBooking] = useState(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
+    const [timeError, setTimeError] = useState('')
     const session = getSession()
-    const rentalDays = getRentalDays(checkIn, checkOut)
-    const todayKey = getToday()
+    const timeZone = listing?.timeZone || 'UTC'
+    const checkInDateTime = checkIn && checkInTime
+        ? `${checkIn}T${checkInTime}`
+        : ''
+    const checkOutDateTime = checkOut && checkOutTime
+        ? `${checkOut}T${checkOutTime}`
+        : ''
+    const durationHours = getHours(checkInDateTime, checkOutDateTime, timeZone)
+    const todayKey = todayInTimeZone(timeZone)
     const listingIdForAvailability = listing?.id
     const availabilityMatchesListing = Boolean(
-        listingIdForAvailability &&
-        availabilityResult?.listingId === listingIdForAvailability,
+        listingIdForAvailability
+        && availabilityResult?.listingId === listingIdForAvailability,
     )
     const unavailablePeriods = availabilityMatchesListing
         ? availabilityResult.periods
@@ -81,45 +87,53 @@ function BookingPage() {
     const availabilityError = availabilityMatchesListing
         ? availabilityResult.error
         : ''
+    const selectedRangeUnavailable = overlapsUnavailablePeriod(
+        checkInDateTime, checkOutDateTime, timeZone, unavailablePeriods,
+    )
+    const totalPrice = useMemo(() => (
+        Number((Number(listing?.price ?? 0) * durationHours).toFixed(2))
+    ), [listing?.price, durationHours])
+    const formattedRange = useMemo(() => {
+        if (!checkInDateTime || !checkOutDateTime) return ''
+        try {
+            return `${formatDateTime(
+                localDateTimeToInstant(checkInDateTime, timeZone), timeZone,
+            )} – ${formatDateTime(
+                localDateTimeToInstant(checkOutDateTime, timeZone), timeZone,
+            )}`
+        } catch {
+            return ''
+        }
+    }, [checkInDateTime, checkOutDateTime, timeZone])
 
     useEffect(() => {
         if (!listingIdForAvailability) return undefined
         let isCurrent = true
-
         getUnavailablePeriods(listingIdForAvailability)
             .then((periods) => {
-                if (isCurrent) {
-                    setAvailabilityResult({
-                        listingId: listingIdForAvailability,
-                        periods,
-                        error: '',
-                    })
-                }
+                if (isCurrent) setAvailabilityResult({
+                    listingId: listingIdForAvailability,
+                    periods,
+                    error: '',
+                })
             })
             .catch((error) => {
-                if (isCurrent) {
-                    setAvailabilityResult({
-                        listingId: listingIdForAvailability,
-                        periods: [],
-                        error: error.message,
-                    })
-                }
+                if (isCurrent) setAvailabilityResult({
+                    listingId: listingIdForAvailability,
+                    periods: [],
+                    error: error.message,
+                })
             })
-
         return () => {
             isCurrent = false
         }
     }, [listingIdForAvailability])
 
     const monthStart = new Date(
-        calendarMonth.getFullYear(),
-        calendarMonth.getMonth(),
-        1,
+        calendarMonth.getFullYear(), calendarMonth.getMonth(), 1,
     )
     const monthLength = new Date(
-        calendarMonth.getFullYear(),
-        calendarMonth.getMonth() + 1,
-        0,
+        calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0,
     ).getDate()
     const calendarDays = [
         ...Array((monthStart.getDay() + 6) % 7).fill(null),
@@ -131,18 +145,17 @@ function BookingPage() {
         month: 'long',
         year: 'numeric',
     }).format(calendarMonth)
-    const selectedRangeUnavailable = overlapsUnavailablePeriod(
-        checkIn, checkOut, unavailablePeriods,
-    )
 
     function chooseDate(value) {
         setMessage('')
-        if (!checkIn || checkOut || value <= checkIn) {
+        setTimeError('')
+        if (!checkIn || (checkOut && value < checkIn) || value < checkIn) {
             setCheckIn(value)
-            setCheckOut('')
-        } else {
             setCheckOut(value)
+            setCheckOutTime('')
+            return
         }
+        setCheckOut(value)
     }
 
     if (isLoading) {
@@ -160,14 +173,43 @@ function BookingPage() {
     async function handleSubmit(event) {
         event.preventDefault()
         setMessage('')
-        setBooking(null)
-        setIsSubmitting(true)
+        setTimeError('')
+        if (!checkInDateTime || !checkOutDateTime) {
+            setTimeError('Choose a check-in and check-out date and time.')
+            return
+        }
+        let startInstant
+        let endInstant
+        try {
+            startInstant = localDateTimeToInstant(checkInDateTime, timeZone)
+            endInstant = localDateTimeToInstant(checkOutDateTime, timeZone)
+        } catch (error) {
+            setTimeError(error.message)
+            return
+        }
+        if (endInstant <= startInstant) {
+            setTimeError('Check-out must be after check-in.')
+            return
+        }
+        if (endInstant.getTime() - startInstant.getTime() < 3_600_000) {
+            setTimeError('Bookings must be at least one hour.')
+            return
+        }
+        if (startInstant < new Date()) {
+            setTimeError('Check-in must be in the future.')
+            return
+        }
+        if (selectedRangeUnavailable) {
+            setTimeError('Your selected time overlaps an unavailable period.')
+            return
+        }
 
+        setIsSubmitting(true)
         try {
             const createdBooking = await createBooking({
                 listingId: listing.id,
-                checkIn,
-                checkOut,
+                localStartTime: checkInDateTime,
+                localEndTime: checkOutDateTime,
             })
             setBooking(createdBooking)
             setMessage(`Booking request submitted. Its current status is ${createdBooking.status.toLowerCase()}.`)
@@ -188,7 +230,7 @@ function BookingPage() {
                     <p className="eyebrow">Plan your visit</p>
                     <h1 id="booking-heading">Request a booking</h1>
                     <p className="auth-description">
-                        Choose available dates to see an estimated total.
+                        Choose check-in and check-out times. Times are in {timeZone}.
                     </p>
                     {!session ? (
                         <p className="preview-note">
@@ -214,8 +256,8 @@ function BookingPage() {
                                     type="button"
                                     aria-label="Previous month"
                                     disabled={calendarMonth.getFullYear() ===
-                                        new Date(`${todayKey}T00:00:00`).getFullYear() &&
-                                        calendarMonth.getMonth() <=
+                                        new Date(`${todayKey}T00:00:00`).getFullYear()
+                                        && calendarMonth.getMonth() <=
                                         new Date(`${todayKey}T00:00:00`).getMonth()}
                                     onClick={() => setCalendarMonth((month) =>
                                         new Date(month.getFullYear(),
@@ -255,42 +297,29 @@ function BookingPage() {
                                                     aria-hidden="true"/>
                                             }
                                             const value = dateKey(day)
-                                            const unavailable =
-                                                isUnavailableDate(value, unavailablePeriods)
-                                            const choosingCheckout =
-                                                Boolean(checkIn && !checkOut && value > checkIn)
-                                            const overlap = choosingCheckout &&
-                                                overlapsUnavailablePeriod(
-                                                    checkIn, value, unavailablePeriods,
-                                                )
-                                            const selected = value === checkIn ||
-                                                value === checkOut
-                                            const inRange = checkIn && checkOut &&
-                                                value >= checkIn && value < checkOut
-                                            const canUseAsCheckoutBoundary =
-                                                choosingCheckout && !overlap
-                                            const disabled = value < todayKey ||
-                                                Boolean(booking) ||
-                                                (!choosingCheckout && unavailable) ||
-                                                (choosingCheckout && overlap)
-                                            const classes = [
-                                                'booking-calendar-day',
-                                                unavailable && 'unavailable',
-                                                selected && 'selected',
-                                                inRange && 'in-range',
-                                            ].filter(Boolean).join(' ')
+                                            const unavailable = unavailablePeriods.some(
+                                                (period) => value >= period.startTime.slice(0, 10)
+                                                    && value <= period.endTime.slice(0, 10),
+                                            )
+                                            const selected = value === checkIn || value === checkOut
+                                            const inRange = checkIn && checkOut
+                                                && value >= checkIn && value <= checkOut
                                             return (
                                                 <button
-                                                    className={classes}
+                                                    className={[
+                                                        'booking-calendar-day',
+                                                        unavailable && 'unavailable',
+                                                        selected && 'selected',
+                                                        inRange && 'in-range',
+                                                    ].filter(Boolean).join(' ')}
                                                     type="button"
                                                     key={value}
                                                     aria-label={`${value}${unavailable
-                                                        ? canUseAsCheckoutBoundary
-                                                            ? ', unavailable for stay but available as checkout'
-                                                            : ', unavailable'
+                                                        ? ', has unavailable hours'
                                                         : ''}`}
                                                     aria-pressed={Boolean(selected)}
-                                                    disabled={disabled}
+                                                    disabled={value < todayKey
+                                                        || Boolean(booking)}
                                                     onClick={() => chooseDate(value)}
                                                 >
                                                     {day.getDate()}
@@ -303,29 +332,66 @@ function BookingPage() {
                                         <p>Check-out <strong>{formatDate(checkOut)}</strong></p>
                                     </div>
                                     <p className="booking-calendar-legend">
-                                        <span aria-hidden="true"/> Unavailable dates are shaded.
+                                        Select a date for a same-day booking, or choose a later check-out date.
                                     </p>
                                 </>
                             )}
                         </div>
-                        {checkIn && checkOut && rentalDays === 0 && (
-                            <p className="booking-validation" role="alert">
-                                Check-out must be after check-in.
+                        <div className="booking-time-fields">
+                            <label className="auth-field">
+                                <span>Check-in time ({timeZone})</span>
+                                <input
+                                    type="time"
+                                    step="3600"
+                                    value={checkInTime}
+                                    required
+                                    disabled={!checkIn || Boolean(booking)}
+                                    onChange={(event) => {
+                                        setCheckInTime(event.target.value
+                                            ? `${event.target.value.slice(0, 2)}:00` : '')
+                                        setTimeError('')
+                                    }}
+                                />
+                            </label>
+                            <label className="auth-field">
+                                <span>Check-out time ({timeZone})</span>
+                                <input
+                                    type="time"
+                                    step="3600"
+                                    value={checkOutTime}
+                                    required
+                                    disabled={!checkOut || Boolean(booking)}
+                                    onChange={(event) => {
+                                        setCheckOutTime(event.target.value
+                                            ? `${event.target.value.slice(0, 2)}:00` : '')
+                                        setTimeError('')
+                                    }}
+                                />
+                            </label>
+                        </div>
+                        {durationHours > 0 && (
+                            <p className="booking-duration">
+                                Duration: {durationHours} hour{durationHours === 1 ? '' : 's'}
                             </p>
+                        )}
+                        {timeError && (
+                            <p className="booking-validation" role="alert">{timeError}</p>
                         )}
                         {selectedRangeUnavailable && (
                             <p className="booking-validation" role="alert">
-                                Your selected dates include unavailable time.
+                                Your selected time overlaps an unavailable period.
                             </p>
                         )}
                         <button
                             className="auth-submit-button"
                             type="submit"
-                            disabled={availabilityLoading || Boolean(availabilityError) ||
-                                selectedRangeUnavailable || rentalDays === 0 || !session ||
-                                session.user.role !== 'CUSTOMER' || isSubmitting || Boolean(booking)}
+                            disabled={availabilityLoading || Boolean(availabilityError)
+                                || selectedRangeUnavailable || durationHours < 1
+                                || !session || session.user.role !== 'CUSTOMER'
+                                || isSubmitting || Boolean(booking)}
                         >
-                            {isSubmitting ? 'Submitting…' : booking ? 'Request submitted' : 'Request booking'}
+                            {isSubmitting ? 'Submitting…'
+                                : booking ? 'Request submitted' : 'Request booking'}
                         </button>
                     </form>
                     {message && (
@@ -344,17 +410,17 @@ function BookingPage() {
                     <p className="listing-category">{listing.category}</p>
                     <h2>{listing.title}</h2>
                     <p className="listing-location">{listing.location}</p>
-                    <div className="booking-price-line">
-                        <span>${listing.price} × {rentalDays || '—'} {rentalDays === 1 ? 'day' : 'days'}</span>
-                        <strong>{rentalDays ? `$${listing.price * rentalDays}` : '—'}</strong>
-                    </div>
+                    <p className="booking-price-line">
+                        <span>${listing.price} × {durationHours || '—'} hours</span>
+                        <strong>{durationHours ? `$${totalPrice.toFixed(2)}` : '—'}</strong>
+                    </p>
                     <p className="booking-total">
                         <span>Estimated total</span>
-                        <strong>{rentalDays ? `$${listing.price * rentalDays}` : 'Choose dates'}</strong>
+                        <strong>{durationHours ? `$${totalPrice.toFixed(2)}` : 'Choose times'}</strong>
                     </p>
-                    <p className="booking-estimate-note">
-                        Estimate only. Taxes, availability, and final pricing aren’t included.
-                    </p>
+                    {formattedRange && (
+                        <p className="booking-estimate-note">{formattedRange}</p>
+                    )}
                 </aside>
             </div>
         </main>

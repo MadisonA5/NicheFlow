@@ -128,8 +128,11 @@ class AccountControllerTest {
         Booking pending = TestBookings.withId(11L, listing, customer,
                 Instant.parse("2026-11-01T15:00:00Z"),
                 Instant.parse("2026-11-02T15:00:00Z"));
+        Booking secondPending = TestBookings.withId(12L, listing, customer,
+                Instant.parse("2026-11-03T15:00:00Z"),
+                Instant.parse("2026-11-04T15:00:00Z"));
         given(bookingRepository.findAllForSupplier(7L))
-                .willReturn(List.of(pending));
+                .willReturn(List.of(pending, secondPending));
 
         UserRatingSummary summary = new UserRatingSummary() {
             @Override
@@ -149,6 +152,8 @@ class AccountControllerTest {
         };
         given(reviewService.customerRatingSummaries(List.of(9L), 7L))
                 .willReturn(Map.of(9L, summary));
+        given(reviewService.callerCustomerRatingSummaries(List.of(9L), 7L))
+                .willReturn(Map.of(9L, summary));
 
         mockMvc.perform(get("/api/account")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer supplier-token"))
@@ -159,6 +164,16 @@ class AccountControllerTest {
                 .andExpect(jsonPath("$.bookings[0].customerAverageRating")
                         .value(4.5))
                 .andExpect(jsonPath("$.bookings[0].customerReviewCount")
+                        .value(2))
+                .andExpect(jsonPath("$.bookings[0].callerCustomerAverageRating")
+                        .value(4.5))
+                .andExpect(jsonPath("$.bookings[0].callerCustomerReviewCount")
+                        .value(2))
+                .andExpect(jsonPath("$.bookings[0].totalPrice")
+                        .value(600.00))
+                .andExpect(jsonPath("$.bookings[1].callerCustomerAverageRating")
+                        .value(4.5))
+                .andExpect(jsonPath("$.bookings[1].callerCustomerReviewCount")
                         .value(2));
     }
 
@@ -185,6 +200,8 @@ class AccountControllerTest {
         given(bookingRepository.findAllForSupplier(7L))
                 .willReturn(List.of(pending));
         given(reviewService.customerRatingSummaries(List.of(9L), 7L))
+                .willReturn(Map.of());
+        given(reviewService.callerCustomerRatingSummaries(List.of(9L), 7L))
                 .willReturn(Map.of());
 
         mockMvc.perform(get("/api/account")
@@ -272,6 +289,8 @@ class AccountControllerTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer customer-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.bookings[0].reviewedByCaller")
-                        .value(true));
+                        .value(true))
+                .andExpect(jsonPath("$.bookings[0].totalPrice")
+                        .value(600.00));
     }
 }

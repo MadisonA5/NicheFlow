@@ -11,6 +11,7 @@
 package com.nicheflow.controller;
 
 import java.util.List;
+import java.time.Instant;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -91,10 +92,32 @@ public class BookingController {
     public BookingResponse create(
             @AuthenticationPrincipal AuthenticatedUser caller,
             @Valid @RequestBody BookingRequest request) {
-        // To persist the booking owned by this JWT subject
-        Booking booking = bookingService.create(caller,
-                request.listingId(), request.startTime(),
-                request.endTime());
+        boolean localTimesProvided = request.localStartTime() != null
+                || request.localEndTime() != null;
+        Booking booking;
+        if (localTimesProvided) {
+            if (request.localStartTime() == null
+                    || request.localEndTime() == null
+                    || request.startTime() != null
+                    || request.endTime() != null) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Provide both local check-in and check-out times");
+            }
+            booking = bookingService.createLocal(caller,
+                    request.listingId(), request.localStartTime(),
+                    request.localEndTime());
+        } else {
+            Instant startTime = request.startTime();
+            Instant endTime = request.endTime();
+            if (startTime == null || endTime == null) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Provide both check-in and check-out times");
+            }
+            booking = bookingService.create(caller, request.listingId(),
+                    startTime, endTime);
+        }
 
         return BookingResponse.from(booking);
     }

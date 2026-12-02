@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 import com.nicheflow.model.Booking;
+import com.nicheflow.repository.ReviewRepository.UserRatingSummary;
 
 public record AccountBookingResponse(
         Long id,
@@ -17,6 +18,11 @@ public record AccountBookingResponse(
         Instant startTime,
         Instant endTime,
         BigDecimal refundAmount,
+        BigDecimal pricePerHour,
+        BigDecimal totalPrice,
+        String timeZone,
+        Double callerCustomerAverageRating,
+        long callerCustomerReviewCount,
         Double customerAverageRating,
         long customerReviewCount,
         boolean reviewedByCaller) {
@@ -55,20 +61,44 @@ public record AccountBookingResponse(
     public static AccountBookingResponse from(Booking booking,
             Double customerAverageRating, long customerReviewCount,
             boolean reviewedByCaller) {
+        return from(booking, customerAverageRating, customerReviewCount,
+                reviewedByCaller, null);
+    }
+
+    public static AccountBookingResponse from(Booking booking,
+            Double customerAverageRating, long customerReviewCount,
+            boolean reviewedByCaller,
+            UserRatingSummary callerCustomerRating) {
         return new AccountBookingResponse(
                 booking.getId(),
                 booking.getListing().getId(),
                 booking.getListing().getTitle(),
                 booking.getListing().getLocation(),
-                booking.getListing().getPrice(),
+                booking.getPricePerHour(),
                 booking.getCustomer().getId(),
                 booking.getCustomer().getName(),
                 booking.getStatus().name(),
                 booking.getStartTime(),
                 booking.getEndTime(),
                 booking.getRefundAmount(),
+                booking.getPricePerHour(),
+                booking.getTotalPrice(),
+                booking.getTimeZone(),
+                callerCustomerRating == null ? null
+                        : callerCustomerRating.getAverageRating(),
+                callerCustomerRating == null ? 0
+                        : callerCustomerRating.getReviewCount(),
                 customerAverageRating,
                 customerReviewCount,
                 reviewedByCaller);
+    }
+
+    public static AccountBookingResponse from(Booking booking,
+            UserRatingSummary customerRating, boolean reviewedByCaller,
+            UserRatingSummary callerCustomerRating) {
+        return from(booking,
+                customerRating == null ? null : customerRating.getAverageRating(),
+                customerRating == null ? 0 : customerRating.getReviewCount(),
+                reviewedByCaller, callerCustomerRating);
     }
 }

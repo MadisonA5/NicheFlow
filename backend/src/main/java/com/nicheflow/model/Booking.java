@@ -26,6 +26,8 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import com.nicheflow.service.BookingPriceCalculator;
+
 @Entity
 @Table(name = "bookings")
 public class Booking {
@@ -55,6 +57,15 @@ public class Booking {
     @Column(name = "refund_amount", precision = 10, scale = 2)
     private BigDecimal refundAmount;
 
+    @Column(name = "price_per_hour", nullable = false, precision = 10, scale = 2)
+    private BigDecimal pricePerHour;
+
+    @Column(name = "total_price", nullable = false, precision = 10, scale = 2)
+    private BigDecimal totalPrice;
+
+    @Column(name = "time_zone", nullable = false, length = 64)
+    private String timeZone;
+
     /**
      * Booking - This function gives JPA a no-argument constructor so
      * it can load rows into empty instances.
@@ -82,6 +93,10 @@ public class Booking {
         this.customer = customer;
         this.startTime = startTime;
         this.endTime = endTime;
+        this.pricePerHour = listing.getPrice();
+        this.totalPrice = BookingPriceCalculator.totalPrice(
+                pricePerHour, startTime, endTime);
+        this.timeZone = listing.getTimeZone();
 
         // To start the BK-02 lifecycle at pending
         this.status = BookingStatus.PENDING;
@@ -226,5 +241,17 @@ public class Booking {
     public void setRefundAmount(BigDecimal refundAmount) {
         // To store the refund on this booking
         this.refundAmount = refundAmount;
+    }
+
+    public BigDecimal getPricePerHour() {
+        return pricePerHour;
+    }
+
+    public BigDecimal getTotalPrice() {
+        return totalPrice;
+    }
+
+    public String getTimeZone() {
+        return timeZone;
     }
 }

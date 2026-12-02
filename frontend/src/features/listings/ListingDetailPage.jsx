@@ -93,13 +93,13 @@ function ListingDetailPage() {
                     <p className="listing-description">{listing.description}</p>
                     <div className="listing-detail-bottom">
                         <p className="listing-price">
-                            <strong>${listing.price}</strong> / day
+                            <strong>${listing.price}</strong> / hour
                         </p>
                         <Link
                             className="booking-link"
                             to={`/listings/${listing.id}/book`}
                         >
-                            Check dates
+                            Check available hours
                         </Link>
                     </div>
                 </div>

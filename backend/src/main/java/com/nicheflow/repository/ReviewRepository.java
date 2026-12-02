@@ -115,6 +115,19 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             @Param("userIds") List<Long> userIds,
             @Param("excludedReviewerId") Long excludedReviewerId);
 
+    @Query("""
+            SELECT review.reviewee.id AS userId,
+                   AVG(review.rating) AS averageRating,
+                   COUNT(review) AS reviewCount
+            FROM Review review
+            WHERE review.reviewee.id IN :userIds
+              AND review.reviewer.id = :reviewerId
+            GROUP BY review.reviewee.id
+            """)
+    List<UserRatingSummary> summarizeByRevieweeIdsAndReviewerId(
+            @Param("userIds") List<Long> userIds,
+            @Param("reviewerId") Long reviewerId);
+
     /**
      * findReviewedBookingIds - This function returns, among the
      * given booking ids, those the given reviewer has already left

@@ -18,7 +18,7 @@ import com.nicheflow.repository.ReviewRepository.ListingRatingSummary;
 public record ListingResponse(Long id, String title, String category,
         BigDecimal price, String location, String description,
         Long supplierId, boolean active, Double averageRating,
-        long reviewCount) {
+        long reviewCount, String timeZone) {
 
     /**
      * from - This function copies the public listing fields, including
@@ -53,7 +53,7 @@ public record ListingResponse(Long id, String title, String category,
                 listing.getCategory(), listing.getPrice(),
                 listing.getLocation(), listing.getDescription(),
                 listing.getSupplier().getId(), listing.isActive(),
-                averageRating, reviewCount);
+                averageRating, reviewCount, listing.getTimeZone());
     }
 
     /**
