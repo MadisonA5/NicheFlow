@@ -4,6 +4,7 @@ import nicheFlowLogo from '../assets/nicheflow logo1.png'
 import AuthPage from '../features/auth/AuthPage'
 import {getSession, signOut} from '../features/auth/authDataSource'
 import AccountPage from '../features/account/AccountPage'
+import AdminDashboard from '../features/admin/AdminDashboard'
 import BookingPage from '../features/listings/BookingPage'
 import CreateListingPage from '../features/listings/CreateListingPage'
 import ListingCard from '../features/listings/ListingCard'
@@ -140,6 +141,11 @@ function HomePage() {
                             {session.user.role === 'SUPPLIER' && (
                                 <Link className="sign-in-button header-action-primary" to="/listings/new">
                                     Create listing
+                                </Link>
+                            )}
+                            {session.user.role === 'ADMIN' && (
+                                <Link className="sign-in-button header-action-primary" to="/admin">
+                                    Admin dashboard
                                 </Link>
                             )}
                             <Link className="sign-in-button header-action-secondary" to="/account">
@@ -329,6 +335,7 @@ function App() {
                 <Route path="/forgot-password" element={<AuthPage mode="forgot-password"/>}/>
                 <Route path="/reset-password" element={<AuthPage mode="reset-password"/>}/>
                 <Route path="/account" element={<AccountPage/>}/>
+                <Route path="/admin" element={<AdminDashboard/>}/>
                 <Route path="/listings/new" element={<CreateListingPage/>}/>
                 <Route path="/listings/:listingId" element={<ListingDetailPage/>}/>
                 <Route path="/listings/:listingId/book" element={<BookingPage/>}/>

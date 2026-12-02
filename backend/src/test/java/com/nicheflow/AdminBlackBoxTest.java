@@ -29,11 +29,15 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import com.nicheflow.model.Role;
 import com.nicheflow.model.User;
+import com.nicheflow.repository.ListingRepository;
 import com.nicheflow.repository.UserRepository;
 
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -57,6 +61,9 @@ class AdminBlackBoxTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private ListingRepository listingRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -250,6 +257,75 @@ class AdminBlackBoxTest {
         assertEquals("CANCELLED", bookingStatus(admin, bookingId));
     }
 
+    @Test
+    void deletingCustomerAnonymizesAccountAndRetainsBookings() throws Exception {
+        String email = "delete-customer-" + UUID.randomUUID()
+                + "@example.com";
+        register(email, "CUSTOMER");
+        String customerToken = loginWith(email);
+        long bookingId = createBooking(customerToken);
+        User customer = userRepository.findByEmail(email).orElseThrow();
+        String admin = adminToken();
+
+        mockMvc.perform(delete("/api/admin/users/" + customer.getId())
+                .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isNoContent());
+
+        User deleted = userRepository.findById(customer.getId()).orElseThrow();
+        assertTrue(deleted.isDeleted());
+        assertNull(roleOf(admin, email));
+        assertEquals("PENDING", bookingStatus(admin, bookingId));
+        mockMvc.perform(get("/api/auth/me")
+                .header(HttpHeaders.AUTHORIZATION, bearer(customerToken)))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email":"%s","password":"%s"}
+                        """.formatted(email, PASSWORD)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void deletingSupplierDeactivatesListings() throws Exception {
+        String email = "delete-supplier-" + UUID.randomUUID()
+                + "@example.com";
+        register(email, "SUPPLIER");
+        String supplierToken = loginWith(email);
+        MvcResult result = mockMvc.perform(post("/api/listings")
+                .header(HttpHeaders.AUTHORIZATION, bearer(supplierToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(listingBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Number listingId = JsonPath.read(
+                result.getResponse().getContentAsString(), "$.id");
+        User supplier = userRepository.findByEmail(email).orElseThrow();
+        String admin = adminToken();
+
+        mockMvc.perform(delete("/api/admin/users/" + supplier.getId())
+                .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isNoContent());
+
+        assertFalse(listingRepository.findById(listingId.longValue())
+                .orElseThrow().isActive());
+    }
+
+    @Test
+    void adminCannotDeleteAdminAccount() throws Exception {
+        String email = "protected-admin-" + UUID.randomUUID()
+                + "@example.com";
+        String admin = adminTokenFor(email);
+        User account = userRepository.findByEmail(email).orElseThrow();
+
+        mockMvc.perform(delete("/api/admin/users/" + account.getId())
+                .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isConflict());
+
+        assertFalse(userRepository.findById(account.getId())
+                .orElseThrow().isDeleted());
+    }
+
     // =================================================================
     // HELPERS
     // =================================================================
@@ -360,6 +436,10 @@ class AdminBlackBoxTest {
 
     /** A supplier lists something and a customer books it; returns the id. */
     private long createBooking() throws Exception {
+        return createBooking(login("CUSTOMER"));
+    }
+
+    private long createBooking(String customer) throws Exception {
         String supplier = login("SUPPLIER");
         MvcResult listing = mockMvc.perform(post("/api/listings")
                 .header(HttpHeaders.AUTHORIZATION, bearer(supplier))
@@ -370,7 +450,6 @@ class AdminBlackBoxTest {
         Number listingId = JsonPath.read(
                 listing.getResponse().getContentAsString(), "$.id");
 
-        String customer = login("CUSTOMER");
         MvcResult booking = mockMvc.perform(post("/api/bookings")
                 .header(HttpHeaders.AUTHORIZATION, bearer(customer))
                 .contentType(MediaType.APPLICATION_JSON)

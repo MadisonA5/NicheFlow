@@ -38,7 +38,7 @@ Full feature breakdown, prioritized with MoSCoW and mapped to requirement IDs fo
 | BK-03 | Payment through a mocked Stripe layer | **Implemented** | Confirmation charges through an idempotent mock payment client. Live Stripe processing and webhook handling remain planned/excluded. |
 | BK-04 | Cancellation and refund calculation | **Implemented** | Cancellation stores a timing-based refund amount; unit tests cover refund and boundary behavior. |
 | BK-05 | Timezone-safe scheduling | **Implemented** | Listings have an IANA timezone; customers select local times while booking timestamps are stored in UTC. Nonexistent or ambiguous daylight-saving times are rejected, and DST behavior is covered by backend tests. |
-| ADM-01 | Basic admin console | **Implemented** | Admin APIs paginate users and bookings and allow booking cancellation through the booking authorization rules. |
+| ADM-01 | Admin dashboard | **Implemented** | The admin-only frontend dashboard paginates accounts and bookings, cancels eligible bookings, and deletes customer or supplier accounts while retaining their booking history. Supplier listings are deactivated on deletion; admin accounts cannot be deleted. |
 | QA-01 | Test and CI baseline | **Implemented** | Backend and frontend builds and test suites run in GitHub Actions on pushes and pull requests. |
 
 ### Should Have (final version)
@@ -85,9 +85,18 @@ New requirements should receive a stable ID under the appropriate module, follow
 | Listing blackouts | `GET /api/listings/{id}/blackouts`, `POST /api/listings/{id}/blackouts`, `DELETE /api/listings/{id}/blackouts/{blackoutId}` |
 | Bookings | `GET /api/bookings/availability/{listingId}`, `POST /api/bookings`, `GET /api/bookings/{id}/access-instructions` (own confirmed/completed booking customer only), `PUT /api/bookings/{id}/accept`, `PUT /api/bookings/{id}/decline` (listing supplier), `PUT /api/bookings/{id}/confirm`, `PUT /api/bookings/{id}/complete`, `PUT /api/bookings/{id}/cancel` |
 | Reviews | `GET /api/bookings/{id}/reviews`, `POST /api/bookings/{id}/reviews`, `GET /api/listings/{id}/reviews` |
-| Administration | `GET /api/admin/users`, `GET /api/admin/bookings` |
+| Administration | `GET /api/admin/users`, `GET /api/admin/bookings`, `DELETE /api/admin/users/{userId}` |
 
 Protected routes require `Authorization: Bearer <token>`. Listing search and detail routes are public.
+
+The admin dashboard is available at `/admin` to signed-in admin accounts. It
+shows paginated accounts and bookings, and permits cancellation for pending,
+accepted, or confirmed bookings. Deleting a customer or supplier anonymizes
+their account, invalidates password-reset links and existing sessions, and
+preserves booking history; supplier listings are deactivated. Admin accounts
+cannot be deleted, and deletion does not automatically cancel bookings or
+issue refunds. Listing and review moderation are not part of the current
+dashboard.
 
 ## Postgres
 

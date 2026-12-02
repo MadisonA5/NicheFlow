@@ -114,6 +114,23 @@ class PasswordResetServiceTest {
     }
 
     @Test
+    void deletedAccountDoesNotReceivePasswordResetEmail() {
+        User user = TestUsers.withId(17L, "gone@example.com", "$2a$hash",
+                Role.CUSTOMER);
+        user.anonymize();
+        given(mailSenderProvider.getIfAvailable()).willReturn(mailSender);
+        given(userRepository.findByEmail("gone@example.com"))
+                .willReturn(Optional.of(user));
+
+        service.requestReset("gone@example.com");
+
+        verify(tokenRepository, never()).deleteForUserId(17L);
+        verify(tokenRepository, never())
+                .saveAndFlush(any(PasswordResetToken.class));
+        verify(mailSender, never()).send(any(SimpleMailMessage.class));
+    }
+
+    @Test
     void resetConsumesTokenAndStoresOnlyEncodedPassword() throws Exception {
         String token = "opaque-reset-token";
         User user = TestUsers.withId(8L, "ada@example.com", "$2a$old",
@@ -148,6 +165,28 @@ class PasswordResetServiceTest {
 
         assertThatThrownBy(() -> service.resetPassword("expired", "new-password"))
                 .isInstanceOf(InvalidPasswordResetTokenException.class);
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void resetRejectsTokenAssociatedWithDeletedAccount() throws Exception {
+        String token = "opaque-reset-token";
+        User user = TestUsers.withId(8L, "ada@example.com", "$2a$old",
+                Role.CUSTOMER);
+        PasswordResetToken resetToken = new PasswordResetToken(user,
+                sha256(token), Instant.now().plusSeconds(60));
+        ReflectionTestUtils.setField(resetToken, "id", 4L);
+        user.anonymize();
+        given(tokenRepository
+                .findByTokenHashAndExpiresAtAfterAndUsedAtIsNull(
+                        eq(sha256(token)), any(Instant.class)))
+                .willReturn(Optional.of(resetToken));
+
+        assertThatThrownBy(() -> service.resetPassword(token, "new-password"))
+                .isInstanceOf(InvalidPasswordResetTokenException.class);
+
+        verify(tokenRepository, never())
+                .consumeIfValid(eq(4L), any(Instant.class));
         verify(userRepository, never()).save(any(User.class));
     }
 
