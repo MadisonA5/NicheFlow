@@ -84,7 +84,7 @@ class ListingControllerTest {
         Listing stored = TestListings.withId(3L, "Kayak", "SPORTS",
                 new BigDecimal("25.00"), owner);
         given(listingService.create(eq(caller), eq("Kayak"), eq("SPORTS"),
-                any(), eq(LOCATION), eq(DESCRIPTION), isNull()))
+                any(), eq(LOCATION), eq(DESCRIPTION), isNull(), isNull()))
                 .willReturn(stored);
 
         mockMvc.perform(post("/api/listings")
@@ -97,7 +97,7 @@ class ListingControllerTest {
                 .andExpect(jsonPath("$.active").value(true));
 
         verify(listingService).create(eq(caller), eq("Kayak"),
-                eq("SPORTS"), any(), eq(LOCATION), eq(DESCRIPTION), isNull());
+                eq("SPORTS"), any(), eq(LOCATION), eq(DESCRIPTION), isNull(), isNull());
     }
 
     /**
@@ -113,7 +113,7 @@ class ListingControllerTest {
         Listing stored = TestListings.withId(3L, "Kayak", "SPORTS",
                 new BigDecimal("25.00"), owner);
         given(listingService.create(eq(caller), eq("Kayak"), eq("SPORTS"),
-                any(), eq(LOCATION), eq(DESCRIPTION), isNull()))
+                any(), eq(LOCATION), eq(DESCRIPTION), isNull(), isNull()))
                 .willReturn(stored);
 
         mockMvc.perform(post("/api/listings")
@@ -125,7 +125,7 @@ class ListingControllerTest {
                 .andExpect(jsonPath("$.description").value(DESCRIPTION));
 
         verify(listingService).create(eq(caller), eq("Kayak"),
-                eq("SPORTS"), any(), eq(LOCATION), eq(DESCRIPTION), isNull());
+                eq("SPORTS"), any(), eq(LOCATION), eq(DESCRIPTION), isNull(), isNull());
     }
 
     /**
@@ -158,7 +158,7 @@ class ListingControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(listingService, never()).create(any(), any(), any(),
-                any(), any(), any(), any());
+                any(), any(), any(), any(), any());
     }
 
     /**
@@ -189,7 +189,7 @@ class ListingControllerTest {
     void updateWhenTheServiceDeniesOwnershipReturns403() throws Exception {
         AuthenticatedUser other = supplier(8L, "other-token");
         given(listingService.update(eq(other), eq(3L), any(), any(),
-                any(), any(), any(), any()))
+                any(), any(), any(), any(), any()))
                 .willThrow(new ListingAccessDeniedException());
 
         mockMvc.perform(put("/api/listings/3")
@@ -207,7 +207,7 @@ class ListingControllerTest {
     void updateWhenTheListingIsMissingReturns404() throws Exception {
         AuthenticatedUser caller = supplier(7L, "good-token");
         given(listingService.update(eq(caller), eq(99L), any(), any(),
-                any(), any(), any(), any()))
+                any(), any(), any(), any(), any()))
                 .willThrow(new ListingNotFoundException(99L));
 
         mockMvc.perform(put("/api/listings/99")
@@ -230,7 +230,7 @@ class ListingControllerTest {
         Listing updated = TestListings.withId(3L, "New kayak", "SPORTS",
                 new BigDecimal("25.00"), owner);
         given(listingService.update(eq(caller), eq(3L), any(), any(),
-                any(), any(), any(), any())).willReturn(updated);
+                any(), any(), any(), any(), any())).willReturn(updated);
         given(listingService.ratingSummaries(List.of(3L)))
                 .willReturn(Map.of(3L, ratingSummary(3L, 4.5, 2L)));
 

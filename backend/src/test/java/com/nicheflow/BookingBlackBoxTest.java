@@ -119,13 +119,13 @@ class BookingBlackBoxTest {
                 .andExpect(status().isBadRequest());
     }
 
-    /** Boundary: the smallest legal window, one second long, works. */
+    /** Boundary: a window shorter than one hour is rejected. */
     @Test
-    void oneSecondWindowIsAccepted() throws Exception {
+    void oneSecondWindowIsRejected() throws Exception {
         long listingId = createListing(login("SUPPLIER"));
         book(login("CUSTOMER"), listingId, "2031-03-01T10:00:00Z",
                 "2031-03-01T10:00:01Z")
-                .andExpect(status().isCreated());
+                .andExpect(status().isBadRequest());
     }
 
     /** Boundary: listingId 0 breaks the minimum of 1 (400). */

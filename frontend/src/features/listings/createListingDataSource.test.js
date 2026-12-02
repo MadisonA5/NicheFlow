@@ -71,6 +71,17 @@ describe('create listing data source', () => {
         })).rejects.toThrow('Price must not exceed the allowed limit')
     })
 
+    it('clears a rejected supplier session and asks for sign-in', async () => {
+        localStorage.setItem('nicheflow.session', JSON.stringify({
+            token: 'expired.jwt.token',
+            user: {id: 7, role: 'SUPPLIER'},
+        }))
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({status: 401}))
+
+        await expect(createListing({price: '38.00'})).rejects.toThrow('Please sign in again.')
+        expect(localStorage.getItem('nicheflow.session')).toBeNull()
+    })
+
     it('does not send requests without a supplier session', async () => {
         const fetchMock = vi.fn()
         vi.stubGlobal('fetch', fetchMock)
