@@ -727,6 +727,7 @@ describe('NicheFlow landing page', () => {
             endTime: '2026-11-03T00:00:00Z',
             customerAverageRating: 4.5,
             customerReviewCount: 2,
+            customerName: 'Bob Smith',
         }
         vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve({
             ok: true,
@@ -740,6 +741,9 @@ describe('NicheFlow landing page', () => {
 
         expect(await screen.findByText('★ 4.5 (2 reviews from other suppliers)'))
             .toBeInTheDocument()
+        expect(screen.getByText(/Booking #\s*11\s*· Bob Smith/))
+            .toBeInTheDocument()
+        expect(screen.queryByText('Customer #9')).not.toBeInTheDocument()
     })
 
     it('shows no-reviews-yet standing for a first-time customer request', async () => {
