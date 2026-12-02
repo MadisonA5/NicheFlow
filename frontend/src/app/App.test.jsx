@@ -1718,14 +1718,14 @@ describe('NicheFlow landing page', () => {
             name: formatDate(tomorrow),
         }))
         fireEvent.change(screen.getByLabelText('Check-in time (UTC)'), {
-            target: {value: '09:13'},
+            target: {value: '09:00'},
         })
         fireEvent.change(screen.getByLabelText('Check-out time (UTC)'), {
-            target: {value: '11:13'},
+            target: {value: '11:00'},
         })
 
-        expect(screen.getByLabelText('Check-in time (UTC)')).toHaveValue('09:13')
-        expect(screen.getByLabelText('Check-out time (UTC)')).toHaveValue('11:13')
+        expect(screen.getByLabelText('Check-in time (UTC)')).toHaveValue('09:00')
+        expect(screen.getByLabelText('Check-out time (UTC)')).toHaveValue('11:00')
         expect(screen.getByText('$38 × 2 hours')).toBeInTheDocument()
         expect(
             within(screen.getByLabelText('Booking estimate')).getAllByText('$76.00'),
@@ -1742,8 +1742,8 @@ describe('NicheFlow landing page', () => {
             }),
             body: JSON.stringify({
                 listingId: listings[0].id,
-                localStartTime: `${formatDate(tomorrow)}T09:13`,
-                localEndTime: `${formatDate(tomorrow)}T11:13`,
+                localStartTime: `${formatDate(tomorrow)}T09:00`,
+                localEndTime: `${formatDate(tomorrow)}T11:00`,
             }),
         }))
     })
