@@ -77,7 +77,8 @@ public class ListingController {
         // To persist the listing owned by this JWT subject
         Listing listing = listingService.create(caller, request.title(),
                 request.category(), request.price(), request.location(),
-                request.description(), request.accessInstructions());
+                request.description(), request.accessInstructions(),
+                request.timeZone());
 
         return ListingResponse.from(listing);
     }
@@ -171,7 +172,7 @@ public class ListingController {
         Listing listing = listingService.update(caller, listingId,
                 request.title(), request.category(), request.price(),
                 request.location(), request.description(),
-                request.accessInstructions());
+                request.accessInstructions(), request.timeZone());
 
         return withRating(listing);
     }

@@ -46,6 +46,9 @@ public class Listing {
     @Column(nullable = false, length = 2000)
     private String description;
 
+    @Column(name = "time_zone", nullable = false, length = 64)
+    private String timeZone = "UTC";
+
     @Column(name = "access_instructions", length = 1000)
     private String accessInstructions;
 
@@ -205,6 +208,14 @@ public class Listing {
 
     public void setAccessInstructions(String accessInstructions) {
         this.accessInstructions = accessInstructions;
+    }
+
+    public String getTimeZone() {
+        return timeZone;
+    }
+
+    public void setTimeZone(String timeZone) {
+        this.timeZone = timeZone;
     }
 
     /**

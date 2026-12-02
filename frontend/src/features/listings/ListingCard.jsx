@@ -45,7 +45,7 @@ function ListingCard({listing}) {
                         : 'No reviews yet'}
                 </p>
                 <p className="listing-price">
-                    <strong>${listing.price}</strong> / day
+                    <strong>${listing.price}</strong> / hour
                 </p>
                 <Link className="view-listing-link" to={`/listings/${listing.id}`}>
                     View details

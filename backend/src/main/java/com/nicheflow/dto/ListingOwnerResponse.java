@@ -9,7 +9,7 @@ import com.nicheflow.repository.ReviewRepository.ListingRatingSummary;
 public record ListingOwnerResponse(Long id, String title, String category,
         BigDecimal price, String location, String description,
         String accessInstructions, Long supplierId, boolean active,
-        Double averageRating, long reviewCount) {
+        Double averageRating, long reviewCount, String timeZone) {
 
     public static ListingOwnerResponse from(Listing listing,
             Map<Long, ListingRatingSummary> ratingSummaries) {
@@ -20,6 +20,7 @@ public record ListingOwnerResponse(Long id, String title, String category,
                 listing.getAccessInstructions(), listing.getSupplier().getId(),
                 listing.isActive(),
                 summary == null ? null : summary.getAverageRating(),
-                summary == null ? 0L : summary.getReviewCount());
+                summary == null ? 0L : summary.getReviewCount(),
+                listing.getTimeZone());
     }
 }

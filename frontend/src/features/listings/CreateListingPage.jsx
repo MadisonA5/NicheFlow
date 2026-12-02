@@ -7,6 +7,7 @@ import {uploadListingPhoto} from './listingPhotosDataSource'
 
 const maxPhotoCount = 5
 const maxPhotoSize = 5 * 1024 * 1024
+const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
 const initialForm = {
     title: '',
@@ -15,6 +16,7 @@ const initialForm = {
     location: '',
     description: '',
     accessInstructions: '',
+    timeZone: browserTimeZone,
 }
 
 function CreateListingPage() {
@@ -159,7 +161,7 @@ function CreateListingPage() {
                                 </select>
                             </label>
                             <label className="auth-field">
-                                <span>Price per day ($)</span>
+                                <span>Price per hour ($)</span>
                                 <input
                                     name="price"
                                     type="number"
@@ -170,6 +172,17 @@ function CreateListingPage() {
                                     onChange={handleChange}
                                     required
                                 />
+                            </label>
+                            <label className="auth-field">
+                                <span>Listing time zone</span>
+                                <input
+                                    name="timeZone"
+                                    value={form.timeZone}
+                                    onChange={handleChange}
+                                    maxLength={64}
+                                    required
+                                />
+                                <small>Enter an IANA zone, such as America/Edmonton.</small>
                             </label>
                             <label className="auth-field">
                                 <span>Location</span>

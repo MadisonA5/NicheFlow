@@ -163,6 +163,37 @@ class ReviewConcurrencyTest {
                 .hasSize(2);
     }
 
+    @Test
+    void supplierReviewOfCustomerAppearsOnAllTheirBookings()
+            throws Exception {
+        String customerToken = loginAsNewUser("CUSTOMER");
+        String supplierToken = loginAsNewUser("SUPPLIER");
+        long listingId = createListing(supplierToken);
+        long firstBookingId = completeBookingForWindow(customerToken,
+                supplierToken, listingId, "2026-11-01T15:00:00Z",
+                "2026-11-02T15:00:00Z");
+        completeBookingForWindow(customerToken, supplierToken, listingId,
+                "2026-11-03T15:00:00Z", "2026-11-04T15:00:00Z");
+
+        mockMvc.perform(post("/api/bookings/" + firstBookingId + "/reviews")
+                .header(HttpHeaders.AUTHORIZATION, bearer(supplierToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(reviewBody(5, "Great customer")))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/account")
+                .header(HttpHeaders.AUTHORIZATION, bearer(supplierToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookings[0].callerCustomerAverageRating")
+                        .value(5.0))
+                .andExpect(jsonPath("$.bookings[0].callerCustomerReviewCount")
+                        .value(1))
+                .andExpect(jsonPath("$.bookings[1].callerCustomerAverageRating")
+                        .value(5.0))
+                .andExpect(jsonPath("$.bookings[1].callerCustomerReviewCount")
+                        .value(1));
+    }
+
     /**
      * aSuppliersReviewOfTheCustomerDoesNotCountTowardTheListing -
      * This function proves a supplier cannot pad their own listing's
@@ -299,13 +330,19 @@ class ReviewConcurrencyTest {
      */
     private long completeBooking(String customerToken,
             String supplierToken, long listingId) throws Exception {
+        return completeBookingForWindow(customerToken, supplierToken, listingId,
+                "2026-11-01T15:00:00Z", "2026-11-02T15:00:00Z");
+    }
+
+    private long completeBookingForWindow(String customerToken,
+            String supplierToken, long listingId, String startTime,
+            String endTime) throws Exception {
         MvcResult created = mockMvc.perform(post("/api/bookings")
                 .header(HttpHeaders.AUTHORIZATION, bearer(customerToken))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"listingId":%d,"startTime":"2026-11-01T15:00:00Z",\
-                        "endTime":"2026-11-02T15:00:00Z"}
-                        """.formatted(listingId)))
+                        {"listingId":%d,"startTime":"%s","endTime":"%s"}
+                        """.formatted(listingId, startTime, endTime)))
                 .andExpect(status().isCreated())
                 .andReturn();
 

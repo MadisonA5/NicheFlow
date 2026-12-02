@@ -25,10 +25,11 @@ const emptyBlackoutForm = {startDate: '', endDate: '', reason: ''}
 
 const emptyReviewForm = {rating: '5', comment: ''}
 
-function formatDateTime(value) {
+function formatDateTime(value, timeZone) {
     return new Intl.DateTimeFormat(undefined, {
         dateStyle: 'medium',
         timeStyle: 'short',
+        timeZone: timeZone || undefined,
     }).format(new Date(value))
 }
 
@@ -159,6 +160,7 @@ function AccountPage() {
             location: listing.location,
             description: listing.description,
             accessInstructions: listing.accessInstructions ?? '',
+            timeZone: listing.timeZone ?? 'UTC',
         })
         setConfirmDeactivateId(null)
         setActionError('')
@@ -461,11 +463,20 @@ function AccountPage() {
                                                         </select>
                                                     </label>
                                                     <label className="auth-field">
-                                                        <span>Price per day ($)</span>
+                                                        <span>Price per hour ($)</span>
                                                         <input name="price" type="number" min="0"
                                                             max="99999999.99" step="0.01"
                                                             value={editForm.price} required
                                                             onChange={handleEditChange}/>
+                                                    </label>
+                                                    <label className="auth-field">
+                                                        <span>Listing time zone</span>
+                                                        <input name="timeZone" value={editForm.timeZone}
+                                                            maxLength={64} required
+                                                            onChange={handleEditChange}/>
+                                                        <small>
+                                                            Use an IANA zone, such as America/Edmonton.
+                                                        </small>
                                                     </label>
                                                     <label className="auth-field">
                                                         <span>Location</span>
@@ -516,7 +527,7 @@ function AccountPage() {
                                                             {listing.category}
                                                         </p>
                                                         <h3>{listing.title}</h3>
-                                                        <p>{listing.location} · ${listing.price} / day</p>
+                                                        <p>{listing.location} · ${listing.price} / hour</p>
                                                     </div>
                                                     <div className="account-listing-controls">
                                                         <span className={listing.active
@@ -699,15 +710,35 @@ function AccountPage() {
                                                     {booking.customerAverageRating != null
                                                         ? `★ ${booking.customerAverageRating.toFixed(1)} `
                                                             + `(${booking.customerReviewCount} reviews from other suppliers)`
-                                                        : 'No supplier reviews of this customer yet'}
+                                                        : 'No reviews from other suppliers yet'}
+                                                </p>
+                                            )}
+                                            {session.user.role === 'SUPPLIER' &&
+                                                booking.callerCustomerAverageRating != null && (
+                                                <p className="listing-rating">
+                                                    Your ratings: ★ {
+                                                        booking.callerCustomerAverageRating.toFixed(1)
+                                                    }/5 ({booking.callerCustomerReviewCount} {
+                                                        booking.callerCustomerReviewCount === 1
+                                                            ? 'review' : 'reviews'
+                                                    })
                                                 </p>
                                             )}
                                             <h3>{booking.listingTitle}</h3>
-                                            <p>{booking.location} · ${booking.price} / day</p>
+                                            <p>{booking.location} · ${booking.price} / hour</p>
                                             <p>
-                                                {formatDateTime(booking.startTime)} –{' '}
-                                                {formatDateTime(booking.endTime)}
+                                                {formatDateTime(booking.startTime, booking.timeZone)} –{' '}
+                                                {formatDateTime(booking.endTime, booking.timeZone)}
                                             </p>
+                                            {booking.totalPrice != null && (
+                                                <p className="account-booking-total">
+                                                    <strong>
+                                                        {`Booking total: $${Number(
+                                                            booking.totalPrice,
+                                                        ).toFixed(2)}`}
+                                                    </strong>
+                                                </p>
+                                            )}
                                         </div>
                                         <div className="account-listing-controls">
                                             <div className="account-listing-actions">

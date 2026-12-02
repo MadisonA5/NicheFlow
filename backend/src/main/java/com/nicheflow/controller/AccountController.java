@@ -88,6 +88,9 @@ public class AccountController {
                     .toList();
             Map<Long, UserRatingSummary> customerRatings = reviewService
                     .customerRatingSummaries(customerIds, caller.id());
+            Map<Long, UserRatingSummary> callerCustomerRatings =
+                    reviewService.callerCustomerRatingSummaries(customerIds,
+                            caller.id());
 
             // To tell the account page which completed bookings the
             // caller has already reviewed in one query, instead of
@@ -97,21 +100,20 @@ public class AccountController {
                     .toList();
             Set<Long> reviewedBookingIds = reviewService
                     .reviewedBookingIds(bookingIds, caller.id());
-
             List<AccountBookingResponse> bookings = supplierBookings
                     .stream()
                     .map(booking -> {
-                        UserRatingSummary summary = customerRatings
-                                .get(booking.getCustomer().getId());
+                        Long customerId = booking.getCustomer().getId();
+                        UserRatingSummary summary = customerRatings.get(customerId);
+                        UserRatingSummary callerSummary =
+                                callerCustomerRatings.get(customerId);
                         boolean reviewed = reviewedBookingIds
                                 .contains(booking.getId());
                         return summary == null
-                                ? AccountBookingResponse.from(booking,
-                                        reviewed)
+                                ? AccountBookingResponse.from(booking, null,
+                                        0L, reviewed, callerSummary)
                                 : AccountBookingResponse.from(booking,
-                                        summary.getAverageRating(),
-                                        summary.getReviewCount(),
-                                        reviewed);
+                                        summary, reviewed, callerSummary);
                     })
                     .toList();
 

@@ -10,6 +10,7 @@
 package com.nicheflow.dto;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -18,7 +19,15 @@ public record BookingRequest(
 
         @NotNull @Min(1) Long listingId,
 
-        @NotNull Instant startTime,
+        Instant startTime,
 
-        @NotNull Instant endTime) {
+        Instant endTime,
+
+        LocalDateTime localStartTime,
+
+        LocalDateTime localEndTime) {
+
+    public BookingRequest(Long listingId, Instant startTime, Instant endTime) {
+        this(listingId, startTime, endTime, null, null);
+    }
 }

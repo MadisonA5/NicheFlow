@@ -2,8 +2,8 @@
  * This program creates a PENDING booking for BK-01 and moves it
  * through the BK-02 lifecycle. Create names a listing and a UTC
  * window. PostgreSQL rejects a second overlapping insert. Confirm
- * charges the mocked Stripe layer once for the price per day times
- * the days booked (BookingPriceCalculator), then moves pending to
+ * charges the mocked Stripe layer once for the saved hourly total,
+ * then moves pending to
  * confirmed. Cancel is allowed for the customer, the listing
  * supplier, or an admin, and stores the BK-04 refund on that save.
  * Complete is allowed for the supplier.
@@ -23,12 +23,15 @@ package com.nicheflow.service;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -73,6 +76,7 @@ public class BookingService {
     private final UserRepository userRepository;
     private final PaymentClient paymentClient;
     private final ListingBlackoutRepository listingBlackoutRepository;
+    private final ListingTimeResolver listingTimeResolver;
 
     /**
      * BookingService - This function stores the repositories and the
@@ -88,15 +92,27 @@ public class BookingService {
      *     point used to reject a window inside a supplier blackout
      *     and to merge blackouts into the availability view
      */
+    @Autowired
     public BookingService(BookingRepository bookingRepository,
             ListingRepository listingRepository,
             UserRepository userRepository, PaymentClient paymentClient,
-            ListingBlackoutRepository listingBlackoutRepository) {
+            ListingBlackoutRepository listingBlackoutRepository,
+            ListingTimeResolver listingTimeResolver) {
         this.bookingRepository = bookingRepository;
         this.listingRepository = listingRepository;
         this.userRepository = userRepository;
         this.paymentClient = paymentClient;
         this.listingBlackoutRepository = listingBlackoutRepository;
+        this.listingTimeResolver = listingTimeResolver;
+    }
+
+    public BookingService(BookingRepository bookingRepository,
+            ListingRepository listingRepository,
+            UserRepository userRepository, PaymentClient paymentClient,
+            ListingBlackoutRepository listingBlackoutRepository) {
+        this(bookingRepository, listingRepository, userRepository,
+                paymentClient, listingBlackoutRepository,
+                new ListingTimeResolver());
     }
 
     @Transactional(readOnly = true)
@@ -147,6 +163,7 @@ public class BookingService {
 
         // To reject a window the bookings check constraint would fail
         rejectWindowThatDoesNotMoveForward(startTime, endTime);
+        rejectBookingShorterThanOneHour(startTime, endTime);
 
         // To attach the User row that matches the JWT subject
         User customer = loadCallerAccount(caller);
@@ -159,6 +176,27 @@ public class BookingService {
 
         return insertPendingBooking(listing, customer, startTime,
                 endTime);
+    }
+
+    @Transactional
+    public Booking createLocal(AuthenticatedUser caller, Long listingId,
+            LocalDateTime localStartTime, LocalDateTime localEndTime) {
+        requireCustomerRole(caller);
+        if (localStartTime == null || localEndTime == null
+                || !localEndTime.isAfter(localStartTime)) {
+            throw new InvalidBookingException(
+                    "Check-out must be after check-in");
+        }
+
+        User customer = loadCallerAccount(caller);
+        Listing listing = loadBookableListing(listingId);
+        Instant startTime = listingTimeResolver.resolve(localStartTime,
+                listing.getTimeZone());
+        Instant endTime = listingTimeResolver.resolve(localEndTime,
+                listing.getTimeZone());
+        rejectBookingShorterThanOneHour(startTime, endTime);
+        rejectWindowInsideBlackout(listing.getId(), startTime, endTime);
+        return insertPendingBooking(listing, customer, startTime, endTime);
     }
 
     /**
@@ -176,6 +214,15 @@ public class BookingService {
         if (listingBlackoutRepository.existsOverlapping(listingId,
                 startTime, endTime)) {
             throw new BookingBlackoutException();
+        }
+    }
+
+    private void rejectBookingShorterThanOneHour(Instant startTime,
+            Instant endTime) {
+        if (Duration.between(startTime, endTime).compareTo(
+                Duration.ofHours(1)) < 0) {
+            throw new InvalidBookingException(
+                    "Bookings must be at least one hour");
         }
     }
 
@@ -362,8 +409,8 @@ public class BookingService {
     }
 
     /**
-     * totalPrice - This function returns what the booking costs: the
-     * listing's price per day times the days the booking covers.
+     * totalPrice - This function returns the saved total price for
+     * the booking, or calculates an hourly total for legacy test data.
      *
      * Parameters:
      * booking - The booking being charged or refunded
@@ -371,9 +418,10 @@ public class BookingService {
      * Return - The total, with scale 2
      */
     private static BigDecimal totalPrice(Booking booking) {
-        return BookingPriceCalculator.totalPrice(
-                booking.getListing().getPrice(),
-                booking.getStartTime(), booking.getEndTime());
+        return booking.getTotalPrice() != null ? booking.getTotalPrice()
+                : BookingPriceCalculator.totalPrice(
+                        booking.getListing().getPrice(),
+                        booking.getStartTime(), booking.getEndTime());
     }
 
     /**

@@ -171,6 +171,20 @@ public class ReviewService {
                         Function.identity()));
     }
 
+    @Transactional(readOnly = true)
+    public Map<Long, UserRatingSummary> callerCustomerRatingSummaries(
+            List<Long> customerIds, Long callerId) {
+        if (customerIds.isEmpty()) {
+            return Map.of();
+        }
+
+        return reviewRepository.summarizeByRevieweeIdsAndReviewerId(
+                customerIds, callerId).stream()
+                .collect(Collectors.toMap(
+                        UserRatingSummary::getUserId,
+                        Function.identity()));
+    }
+
     /**
      * reviewedBookingIds - This function returns, among the given
      * booking ids, those the caller has already left a review on.

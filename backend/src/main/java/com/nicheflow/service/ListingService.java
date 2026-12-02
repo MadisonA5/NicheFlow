@@ -10,17 +10,21 @@
 package com.nicheflow.service;
 
 import java.math.BigDecimal;
+import java.time.DateTimeException;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.nicheflow.exception.InvalidSearchException;
 import com.nicheflow.exception.ListingAccessDeniedException;
@@ -84,8 +88,17 @@ public class ListingService {
     public Listing create(AuthenticatedUser caller, String title,
             String category, BigDecimal price, String location,
             String description, String accessInstructions) {
+        return create(caller, title, category, price, location,
+                description, accessInstructions, "UTC");
+    }
+
+    @Transactional
+    public Listing create(AuthenticatedUser caller, String title,
+            String category, BigDecimal price, String location,
+            String description, String accessInstructions, String timeZone) {
         // To reject a customer or admin creating a supplier listing
         requireSupplierRole(caller);
+        String validatedTimeZone = validateTimeZone(timeZone);
 
         // To attach the User row that matches the JWT subject
         User supplier = loadCallerAccount(caller);
@@ -94,6 +107,7 @@ public class ListingService {
         Listing listing = new Listing(title, category, price, location,
                 description, supplier);
         listing.setAccessInstructions(accessInstructions);
+        listing.setTimeZone(validatedTimeZone);
 
         return listingRepository.save(listing);
     }
@@ -118,7 +132,17 @@ public class ListingService {
     public Listing update(AuthenticatedUser caller, Long listingId,
             String title, String category, BigDecimal price,
             String location, String description, String accessInstructions) {
+        return update(caller, listingId, title, category, price, location,
+                description, accessInstructions, "UTC");
+    }
+
+    @Transactional
+    public Listing update(AuthenticatedUser caller, Long listingId,
+            String title, String category, BigDecimal price,
+            String location, String description, String accessInstructions,
+            String timeZone) {
         Listing listing = requireOwnedListing(caller, listingId);
+        String validatedTimeZone = validateTimeZone(timeZone);
 
         // To replace only the editable fields, never owner or active
         listing.setTitle(title);
@@ -127,6 +151,7 @@ public class ListingService {
         listing.setLocation(location);
         listing.setDescription(description);
         listing.setAccessInstructions(accessInstructions);
+        listing.setTimeZone(validatedTimeZone);
 
         return listingRepository.save(listing);
     }
@@ -415,6 +440,18 @@ public class ListingService {
     private void requireSupplierRole(AuthenticatedUser caller) {
         if (caller.role() != Role.SUPPLIER) {
             throw new ListingAccessDeniedException();
+        }
+    }
+
+    private static String validateTimeZone(String timeZone) {
+        if (timeZone == null || timeZone.isBlank()) {
+            return "UTC";
+        }
+        try {
+            return ZoneId.of(timeZone).getId();
+        } catch (DateTimeException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Time zone must be a valid IANA time zone");
         }
     }
 

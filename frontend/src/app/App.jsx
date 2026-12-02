@@ -213,7 +213,7 @@ function HomePage() {
                             </select>
                         </label>
                         <label>
-                            <span>Minimum price per day</span>
+                            <span>Minimum price per hour</span>
                             <input
                                 name="minPrice"
                                 type="number"
@@ -225,7 +225,7 @@ function HomePage() {
                             />
                         </label>
                         <label>
-                            <span>Maximum price per day</span>
+                            <span>Maximum price per hour</span>
                             <input
                                 name="maxPrice"
                                 type="number"
