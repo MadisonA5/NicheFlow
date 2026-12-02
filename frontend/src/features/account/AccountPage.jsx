@@ -4,7 +4,6 @@ import {getSession} from '../auth/authDataSource'
 import {
     acceptBooking,
     completeBooking,
-    declineBooking,
     deactivateListing,
     getAccount,
     reactivateListing,
@@ -109,7 +108,6 @@ function AccountPage() {
     const [workingListingId, setWorkingListingId] = useState(null)
     const [actionError, setActionError] = useState('')
     const [workingBookingId, setWorkingBookingId] = useState(null)
-    const [workingBookingAction, setWorkingBookingAction] = useState('')
     const [bookingActionError, setBookingActionError] = useState('')
     const [expandedBlackoutsListingId, setExpandedBlackoutsListingId] = useState(null)
     const [blackoutsByListingId, setBlackoutsByListingId] = useState({})
@@ -228,9 +226,8 @@ function AccountPage() {
         }
     }
 
-    async function handleBookingTransition(bookingId, transitionFn, action) {
+    async function handleBookingTransition(bookingId, transitionFn) {
         setWorkingBookingId(bookingId)
-        setWorkingBookingAction(action)
         setBookingActionError('')
         try {
             const updated = await transitionFn(bookingId)
@@ -245,7 +242,6 @@ function AccountPage() {
             setBookingActionError(error.message)
         } finally {
             setWorkingBookingId(null)
-            setWorkingBookingAction('')
         }
     }
 
@@ -722,28 +718,10 @@ function AccountPage() {
                                                         disabled={workingBookingId === booking.id}
                                                         onClick={() =>
                                                             handleBookingTransition(
-                                                                booking.id, acceptBooking,
-                                                                'accept')}>
+                                                                booking.id, acceptBooking)}>
                                                         {workingBookingId === booking.id
-                                                        && workingBookingAction === 'accept'
-                                                        ? 'Accepting…'
-                                                        : 'Accept booking'}
-                                                    </button>
-                                                )}
-                                            {session.user.role === 'SUPPLIER' &&
-                                                booking.status === 'PENDING' && (
-                                                    <button
-                                                        className="account-action-button booking-status-action"
-                                                        type="button"
-                                                        disabled={workingBookingId === booking.id}
-                                                        onClick={() =>
-                                                        handleBookingTransition(
-                                                            booking.id, declineBooking,
-                                                            'decline')}>
-                                                        {workingBookingId === booking.id
-                                                        && workingBookingAction === 'decline'
-                                                        ? 'Declining…'
-                                                        : 'Decline booking'}
+                                                            ? 'Accepting…'
+                                                            : 'Accept booking'}
                                                     </button>
                                                 )}
                                             {session.user.role === 'SUPPLIER' &&
@@ -754,11 +732,9 @@ function AccountPage() {
                                                         disabled={workingBookingId === booking.id}
                                                         onClick={() =>
                                                             handleBookingTransition(
-                                                                booking.id, completeBooking,
-                                                                'complete')}>
+                                                                booking.id, completeBooking)}>
                                                         {workingBookingId === booking.id
-                                                        && workingBookingAction === 'complete'
-                                                        ? 'Completing…'
+                                                            ? 'Completing…'
                                                             : 'Mark complete'}
                                                     </button>
                                                 )}
@@ -781,9 +757,7 @@ function AccountPage() {
                                                     onClick={() => toggleReview(booking)}>
                                                     {booking.reviewedByCaller
                                                         ? 'See reviews'
-                                                        : session.user.role === 'SUPPLIER'
-                                                            ? 'Review customer'
-                                                            : 'Review supplier'}
+                                                        : 'Review'}
                                                 </button>
                                             )}
                                             {session.user.role === 'CUSTOMER' &&

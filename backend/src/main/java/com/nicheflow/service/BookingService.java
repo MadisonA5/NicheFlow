@@ -217,7 +217,7 @@ public class BookingService {
      * Parameters:
      * caller - The AuthenticatedUser from the security context
      * bookingId - The booking to move
-     * nextStatus - ACCEPTED, CONFIRMED, COMPLETED, CANCELLED, or DECLINED
+     * nextStatus - ACCEPTED, CONFIRMED, COMPLETED, or CANCELLED
      *
      * Return - The booking after the new status is stored
      *
@@ -236,22 +236,10 @@ public class BookingService {
         // To refuse a caller who is not a party on this edge
         rejectUnauthorizedTransition(caller, booking, nextStatus);
 
-        if (nextStatus == BookingStatus.COMPLETED
-                && booking.getEndTime().isAfter(Instant.now())) {
-            throw new InvalidBookingTransitionException(
-                    booking.getStatus(), nextStatus);
-        }
-
         // To store the next status on the loaded row
         booking.setStatus(nextStatus);
 
         return bookingRepository.save(booking);
-    }
-
-    @Transactional
-    public int completeExpiredBookings(Instant now) {
-        return bookingRepository
-                .completeAcceptedOrConfirmedBookingsThatHaveEnded(now);
     }
 
     /**
@@ -267,21 +255,6 @@ public class BookingService {
     @Transactional
     public Booking accept(AuthenticatedUser caller, Long bookingId) {
         return transition(caller, bookingId, BookingStatus.ACCEPTED);
-    }
-
-    /**
-     * decline - This function declines a pending booking request for
-     * the supplier who owns its listing.
-     *
-     * Parameters:
-     * caller - The AuthenticatedUser from the security context
-     * bookingId - The request to decline
-     *
-     * Return - The booking stored as declined
-     */
-    @Transactional
-    public Booking decline(AuthenticatedUser caller, Long bookingId) {
-        return transition(caller, bookingId, BookingStatus.DECLINED);
     }
 
     /**
@@ -428,10 +401,6 @@ public class BookingService {
             return BookingParties.isSupplier(caller, booking);
         }
 
-        if (next == BookingStatus.DECLINED) {
-            return BookingParties.isSupplier(caller, booking);
-        }
-
         if (next == BookingStatus.CANCELLED) {
             return callerMayCancel(caller, booking);
         }
@@ -500,8 +469,7 @@ public class BookingService {
         if (current == BookingStatus.PENDING
                 && (next == BookingStatus.ACCEPTED
                         || next == BookingStatus.CONFIRMED
-                        || next == BookingStatus.CANCELLED
-                        || next == BookingStatus.DECLINED)) {
+                        || next == BookingStatus.CANCELLED)) {
             return true;
         }
 

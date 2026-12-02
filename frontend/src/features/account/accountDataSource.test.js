@@ -2,7 +2,6 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {
     acceptBooking,
     completeBooking,
-    declineBooking,
     deactivateListing,
     getAccount,
     reactivateListing,
@@ -158,37 +157,6 @@ describe('account data source', () => {
         vi.stubGlobal('fetch', fetchMock)
 
         await expect(acceptBooking(11)).rejects.toThrow('supplier account')
-        expect(fetchMock).not.toHaveBeenCalled()
-    })
-
-    it('declines a booking using the supplier token', async () => {
-        localStorage.setItem('nicheflow.session', JSON.stringify({
-            token: 'supplier.jwt.token',
-            user: {id: 7, role: 'SUPPLIER'},
-        }))
-        const declined = {id: 11, status: 'DECLINED'}
-        const fetchMock = vi.fn().mockResolvedValue({
-            ok: true,
-            json: async () => declined,
-        })
-        vi.stubGlobal('fetch', fetchMock)
-
-        await expect(declineBooking(11)).resolves.toEqual(declined)
-        expect(fetchMock).toHaveBeenCalledWith('/api/bookings/11/decline', {
-            method: 'PUT',
-            headers: {Authorization: 'Bearer supplier.jwt.token'},
-        })
-    })
-
-    it('does not send a decline request for a customer account', async () => {
-        localStorage.setItem('nicheflow.session', JSON.stringify({
-            token: 'customer.jwt.token',
-            user: {id: 9, role: 'CUSTOMER'},
-        }))
-        const fetchMock = vi.fn()
-        vi.stubGlobal('fetch', fetchMock)
-
-        await expect(declineBooking(11)).rejects.toThrow('supplier account')
         expect(fetchMock).not.toHaveBeenCalled()
     })
 

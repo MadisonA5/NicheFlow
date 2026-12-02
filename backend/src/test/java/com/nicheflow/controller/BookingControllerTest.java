@@ -339,45 +339,6 @@ class BookingControllerTest {
     }
 
     @Test
-    void supplierCanDeclineBookingRequest() throws Exception {
-        AuthenticatedUser supplier = new AuthenticatedUser(7L,
-                "ada@example.com", Role.SUPPLIER);
-        given(jwtService.parse("supplier-token")).willReturn(supplier);
-        Booking declined = pendingBooking();
-        declined.setStatus(BookingStatus.DECLINED);
-        given(bookingService.decline(supplier, 11L)).willReturn(declined);
-
-        mockMvc.perform(put("/api/bookings/11/decline")
-                .header(HttpHeaders.AUTHORIZATION,
-                        "Bearer supplier-token"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(11))
-                .andExpect(jsonPath("$.status").value("DECLINED"));
-
-        verify(bookingService).decline(supplier, 11L);
-    }
-
-    @Test
-    void decliningBookingRequiresSupplierRole() throws Exception {
-        customer(9L, "customer-token");
-
-        mockMvc.perform(put("/api/bookings/11/decline")
-                .header(HttpHeaders.AUTHORIZATION,
-                        "Bearer customer-token"))
-                .andExpect(status().isForbidden());
-
-        verify(bookingService, never()).decline(any(), any());
-    }
-
-    @Test
-    void decliningBookingRequiresAuthentication() throws Exception {
-        mockMvc.perform(put("/api/bookings/11/decline"))
-                .andExpect(status().isUnauthorized());
-
-        verify(bookingService, never()).decline(any(), any());
-    }
-
-    @Test
     void supplierCanCompleteAConfirmedBooking() throws Exception {
         AuthenticatedUser supplier = new AuthenticatedUser(7L,
                 "ada@example.com", Role.SUPPLIER);

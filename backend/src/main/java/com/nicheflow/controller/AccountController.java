@@ -3,10 +3,10 @@ package com.nicheflow.controller;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.time.Instant;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,7 +23,6 @@ import com.nicheflow.repository.ListingRepository;
 import com.nicheflow.repository.ReviewRepository.ListingRatingSummary;
 import com.nicheflow.repository.ReviewRepository.UserRatingSummary;
 import com.nicheflow.security.AuthenticatedUser;
-import com.nicheflow.service.BookingService;
 import com.nicheflow.service.ListingService;
 import com.nicheflow.service.ReviewService;
 
@@ -36,17 +35,14 @@ public class AccountController {
 
     private final ListingRepository listingRepository;
     private final BookingRepository bookingRepository;
-    private final BookingService bookingService;
     private final ListingService listingService;
     private final ReviewService reviewService;
 
     public AccountController(ListingRepository listingRepository,
             BookingRepository bookingRepository,
-            BookingService bookingService, ListingService listingService,
-            ReviewService reviewService) {
+            ListingService listingService, ReviewService reviewService) {
         this.listingRepository = listingRepository;
         this.bookingRepository = bookingRepository;
-        this.bookingService = bookingService;
         this.listingService = listingService;
         this.reviewService = reviewService;
     }
@@ -55,10 +51,9 @@ public class AccountController {
      * Loads the caller's listings and/or bookings based on their role.
      */
     @GetMapping
+    @Transactional(readOnly = true)
     public AccountResponse account(
             @AuthenticationPrincipal AuthenticatedUser caller) {
-        bookingService.completeExpiredBookings(Instant.now());
-
         if (caller.role() == Role.SUPPLIER) {
             List<Listing> supplierListings = listingRepository
                     .findAllBySupplierId(caller.id());

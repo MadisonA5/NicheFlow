@@ -139,25 +139,6 @@ public class BookingController {
     }
 
     /**
-     * decline - Declines a pending booking request for a supplier-owned
-     * listing.
-     *
-     * Parameters:
-     * caller - The identity parsed out of a valid JWT
-     * bookingId - The pending booking request to decline
-     *
-     * Return - The booking now stored as declined
-     */
-    @PutMapping("/{bookingId}/decline")
-    public BookingResponse decline(
-            @AuthenticationPrincipal AuthenticatedUser caller,
-            @PathVariable @Min(1) Long bookingId) {
-        Booking booking = bookingService.decline(caller, bookingId);
-
-        return BookingResponse.from(booking);
-    }
-
-    /**
      * complete - This function marks a confirmed booking completed
      * for a listing owned by the supplier caller.
      *

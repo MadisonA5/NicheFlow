@@ -186,8 +186,6 @@ public class SecurityConfig {
                         .hasRole("CUSTOMER")
                 .requestMatchers(HttpMethod.PUT, "/api/bookings/*/accept")
                         .hasRole("SUPPLIER")
-                .requestMatchers(HttpMethod.PUT, "/api/bookings/*/decline")
-                        .hasRole("SUPPLIER")
                 // ADM-02 reviews gate on COMPLETED, so the supplier
                 // needs a way to reach it. Ownership is checked again
                 // in BookingService.

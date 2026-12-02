@@ -627,48 +627,6 @@ describe('NicheFlow landing page', () => {
         })
     })
 
-    it('lets a supplier decline a pending booking from their account', async () => {
-        localStorage.setItem('nicheflow.session', JSON.stringify({
-            token: 'supplier.jwt.token',
-            user: {id: 7, email: 'maker@example.com', role: 'SUPPLIER'},
-        }))
-        const booking = {
-            id: 11,
-            customerId: 9,
-            listingTitle: 'Garden workspace',
-            location: 'Calgary, AB',
-            price: 38,
-            status: 'PENDING',
-            startTime: '2026-11-01T00:00:00Z',
-            endTime: '2026-11-03T00:00:00Z',
-        }
-        const fetchMock = vi.fn((url) => Promise.resolve({
-            ok: true,
-            json: async () => {
-                if (url === '/api/bookings/11/decline') {
-                    return {id: 11, status: 'DECLINED'}
-                }
-                if (url === '/api/account') {
-                    return {listings: [], bookings: [booking]}
-                }
-                return {items: []}
-            },
-        }))
-        vi.stubGlobal('fetch', fetchMock)
-        render(<App/>)
-
-        fireEvent.click(await screen.findByRole('link', {name: 'My account'}))
-        fireEvent.click(await screen.findByRole('button', {name: 'Decline booking'}))
-
-        expect(await screen.findByText('declined')).toBeInTheDocument()
-        expect(screen.queryByRole('button', {name: 'Decline booking'}))
-            .not.toBeInTheDocument()
-        expect(fetchMock).toHaveBeenCalledWith('/api/bookings/11/decline', {
-            method: 'PUT',
-            headers: {Authorization: 'Bearer supplier.jwt.token'},
-        })
-    })
-
     it('lets a supplier mark a confirmed booking complete from their account', async () => {
         localStorage.setItem('nicheflow.session', JSON.stringify({
             token: 'supplier.jwt.token',
@@ -1110,7 +1068,7 @@ describe('NicheFlow landing page', () => {
         render(<App/>)
 
         fireEvent.click(await screen.findByRole('link', {name: 'My account'}))
-        fireEvent.click(await screen.findByRole('button', {name: 'Review supplier'}))
+        fireEvent.click(await screen.findByRole('button', {name: 'Review'}))
         expect(await screen.findAllByText('No review yet.')).toHaveLength(2)
 
         fireEvent.change(screen.getByRole('combobox', {name: 'Rating'}), {
@@ -1234,7 +1192,7 @@ describe('NicheFlow landing page', () => {
         render(<App/>)
 
         fireEvent.click(await screen.findByRole('link', {name: 'My account'}))
-        fireEvent.click(await screen.findByRole('button', {name: 'Review supplier'}))
+        fireEvent.click(await screen.findByRole('button', {name: 'Review'}))
         await screen.findAllByText('No review yet.')
 
         fireEvent.click(screen.getByRole('button', {name: 'Leave a review'}))
@@ -1272,7 +1230,7 @@ describe('NicheFlow landing page', () => {
 
         expect(await screen.findByRole('button', {name: 'See reviews'}))
             .toBeInTheDocument()
-        expect(screen.queryByRole('button', {name: 'Review supplier'}))
+        expect(screen.queryByRole('button', {name: 'Review'}))
             .not.toBeInTheDocument()
         expect(fetchMock).not.toHaveBeenCalledWith('/api/bookings/11/reviews')
     })
@@ -1308,7 +1266,7 @@ describe('NicheFlow landing page', () => {
             String(url).endsWith('/reviews'))).toBe(false)
         expect(await screen.findAllByRole('button', {name: 'See reviews'}))
             .toHaveLength(3)
-        expect(screen.getAllByRole('button', {name: 'Review supplier'}))
+        expect(screen.getAllByRole('button', {name: 'Review'}))
             .toHaveLength(2)
     })
 
@@ -1337,39 +1295,8 @@ describe('NicheFlow landing page', () => {
         fireEvent.click(await screen.findByRole('link', {name: 'My account'}))
 
         expect(await screen.findByText('Garden workspace')).toBeInTheDocument()
-        expect(screen.queryByRole('button', {name: 'Review supplier'}))
+        expect(screen.queryByRole('button', {name: 'Review'}))
             .not.toBeInTheDocument()
-    })
-
-    it('lets a supplier open the customer review form for a completed booking', async () => {
-        localStorage.setItem('nicheflow.session', JSON.stringify({
-            token: 'supplier.jwt.token',
-            user: {id: 7, email: 'maker@example.com', role: 'SUPPLIER'},
-        }))
-        const booking = {
-            id: 11,
-            listingTitle: 'Garden workspace',
-            location: 'Calgary, AB',
-            price: 38,
-            status: 'COMPLETED',
-            startTime: '2026-11-01T00:00:00Z',
-            endTime: '2026-11-03T00:00:00Z',
-        }
-        vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve({
-            ok: true,
-            json: async () => (url === '/api/account'
-                ? {listings: [], bookings: [booking]}
-                : []),
-        })))
-        render(<App/>)
-
-        fireEvent.click(await screen.findByRole('link', {name: 'My account'}))
-        fireEvent.click(await screen.findByRole('button', {name: 'Review customer'}))
-
-        expect(await screen.findByRole('form', {name: 'Review booking 11'}))
-            .toBeInTheDocument()
-        expect(screen.getByRole('button', {name: 'Leave a review'}))
-            .toBeInTheDocument()
     })
 
     it('disables blackout dates for a deactivated listing', async () => {

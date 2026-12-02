@@ -10,9 +10,7 @@
 package com.nicheflow.repository;
 
 import java.util.List;
-import java.time.Instant;
 
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -81,16 +79,4 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             WHERE booking.listing.id = :listingId
             """)
     List<Booking> findByListingId(@Param("listingId") Long listingId);
-
-    @Modifying
-    @Query("""
-            UPDATE Booking booking
-            SET booking.status = com.nicheflow.model.BookingStatus.COMPLETED
-            WHERE booking.status IN (
-                  com.nicheflow.model.BookingStatus.ACCEPTED,
-                  com.nicheflow.model.BookingStatus.CONFIRMED)
-              AND booking.endTime <= :now
-            """)
-    int completeAcceptedOrConfirmedBookingsThatHaveEnded(
-            @Param("now") Instant now);
 }

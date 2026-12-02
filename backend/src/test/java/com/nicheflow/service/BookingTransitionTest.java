@@ -26,7 +26,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import static com.nicheflow.model.BookingStatus.CANCELLED;
 import static com.nicheflow.model.BookingStatus.COMPLETED;
 import static com.nicheflow.model.BookingStatus.CONFIRMED;
-import static com.nicheflow.model.BookingStatus.DECLINED;
 import static com.nicheflow.model.BookingStatus.PENDING;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,7 +38,6 @@ import com.nicheflow.TestBookings;
 import com.nicheflow.TestListings;
 import com.nicheflow.TestUsers;
 import com.nicheflow.exception.BookingNotFoundException;
-import com.nicheflow.exception.BookingAccessDeniedException;
 import com.nicheflow.exception.InvalidBookingTransitionException;
 import com.nicheflow.model.Booking;
 import com.nicheflow.model.BookingStatus;
@@ -168,7 +166,6 @@ class BookingTransitionTest {
                 Arguments.of(PENDING, CONFIRMED),
                 Arguments.of(PENDING, BookingStatus.ACCEPTED),
                 Arguments.of(PENDING, CANCELLED),
-                Arguments.of(PENDING, DECLINED),
                 Arguments.of(BookingStatus.ACCEPTED, CONFIRMED),
                 Arguments.of(BookingStatus.ACCEPTED, CANCELLED),
                 Arguments.of(CONFIRMED, CANCELLED),
@@ -201,27 +198,7 @@ class BookingTransitionTest {
                 Arguments.of(CANCELLED, BookingStatus.ACCEPTED),
                 Arguments.of(CANCELLED, CONFIRMED),
                 Arguments.of(CANCELLED, COMPLETED),
-                Arguments.of(CANCELLED, CANCELLED),
-                Arguments.of(DECLINED, PENDING),
-                Arguments.of(DECLINED, BookingStatus.ACCEPTED),
-                Arguments.of(DECLINED, CONFIRMED),
-                Arguments.of(DECLINED, COMPLETED),
-                Arguments.of(DECLINED, CANCELLED),
-                Arguments.of(DECLINED, DECLINED));
-    }
-
-    @Test
-    void onlyTheSupplierCanDeclineAPendingBooking() {
-        Booking booking = bookingIn(PENDING);
-        given(bookingRepository.findById(BOOKING_ID))
-                .willReturn(Optional.of(booking));
-
-        assertThatThrownBy(() -> bookingService.decline(customerCaller,
-                BOOKING_ID))
-                .isInstanceOf(BookingAccessDeniedException.class);
-
-        assertThat(booking.getStatus()).isEqualTo(PENDING);
-        verify(bookingRepository, never()).save(any());
+                Arguments.of(CANCELLED, CANCELLED));
     }
 
     /**
@@ -252,8 +229,7 @@ class BookingTransitionTest {
      * Return - The supplier for accept/complete, otherwise the customer
      */
     private AuthenticatedUser allowedCaller(BookingStatus next) {
-        if (next == COMPLETED || next == BookingStatus.ACCEPTED
-                || next == DECLINED) {
+        if (next == COMPLETED || next == BookingStatus.ACCEPTED) {
             return supplierCaller;
         }
 
