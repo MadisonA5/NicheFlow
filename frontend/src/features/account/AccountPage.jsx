@@ -692,7 +692,7 @@ function AccountPage() {
                                             <p className="listing-category">
                                                 Booking #{booking.id}
                                                 {session.user.role === 'SUPPLIER' &&
-                                                    ` · Customer #${booking.customerId}`}
+                                                    ` · ${booking.customerName || 'Customer name unavailable'}`}
                                             </p>
                                             {session.user.role === 'SUPPLIER' && (
                                                 <p className="listing-rating">

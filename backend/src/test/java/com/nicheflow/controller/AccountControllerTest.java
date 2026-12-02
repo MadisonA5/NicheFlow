@@ -121,7 +121,7 @@ class AccountControllerTest {
 
         User supplier = TestUsers.withId(7L, "supplier@example.com",
                 "$2a$10$hashed", Role.SUPPLIER);
-        User customer = TestUsers.withId(9L, "bob@example.com",
+        User customer = TestUsers.withId(9L, "Bob Smith", "bob@example.com",
                 "$2a$10$hashed", Role.CUSTOMER);
         Listing listing = TestListings.withId(3L, "Kayak", "SPORTS",
                 new BigDecimal("25.00"), supplier);
@@ -154,6 +154,8 @@ class AccountControllerTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer supplier-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.bookings[0].status").value("PENDING"))
+                .andExpect(jsonPath("$.bookings[0].customerName")
+                        .value("Bob Smith"))
                 .andExpect(jsonPath("$.bookings[0].customerAverageRating")
                         .value(4.5))
                 .andExpect(jsonPath("$.bookings[0].customerReviewCount")
